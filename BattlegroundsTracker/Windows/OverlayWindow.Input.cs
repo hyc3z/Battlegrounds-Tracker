@@ -36,8 +36,14 @@ namespace Hearthstone_Deck_Tracker.Windows
 			{
 				Config.Instance.SessionRecapTop += delta.Y / Height;
 				Config.Instance.SessionRecapLeft += delta.X / Width;
-				Canvas.SetTop(_movableElements[panel], Height * Config.Instance.SessionRecapTop / 100);
-				Canvas.SetLeft(_movableElements[panel], Width * Config.Instance.SessionRecapLeft / 100);
+				var clampedTop = GetClampedSessionRecapTop();
+				var clampedLeft = GetClampedSessionRecapLeft();
+				if(Height > 0)
+					Config.Instance.SessionRecapTop = clampedTop / Height * 100;
+				if(Width > 0)
+					Config.Instance.SessionRecapLeft = clampedLeft / Width * 100;
+				Canvas.SetTop(_movableElements[panel], clampedTop);
+				Canvas.SetLeft(_movableElements[panel], clampedLeft);
 			}
 		}
 
@@ -58,6 +64,11 @@ namespace Hearthstone_Deck_Tracker.Windows
 					if(element.Key is Panel && PointInsideControl(relativePos, element.Value.ActualWidth, element.Value.ActualHeight))
 					{
 						_selectedUiElement = element.Key;
+						if(element.Key == BattlegroundsSessionStackPanel && Width > 0 && Height > 0)
+						{
+							Config.Instance.SessionRecapLeft = GetClampedSessionRecapLeft() / Width * 100;
+							Config.Instance.SessionRecapTop = GetClampedSessionRecapTop() / Height * 100;
+						}
 						return;
 					}
 				}

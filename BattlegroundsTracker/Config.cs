@@ -890,8 +890,11 @@ namespace Hearthstone_Deck_Tracker
 		[DefaultValue(15)]
 		public double SessionRecapTop = 15;
 
-		[DefaultValue(0)]
-		public double SessionRecapLeft = 0;
+		[DefaultValue(100)]
+		public double SessionRecapLeft = 100;
+
+		[DefaultValue(false)]
+		public bool MigratedSessionRecapToRight = false;
 
 		[DefaultValue(true)]
 		public bool ShowSessionRecap = true;
@@ -1520,6 +1523,14 @@ namespace Hearthstone_Deck_Tracker
 			if(Instance.Id == Guid.Empty.ToString())
 			{
 				Instance.Id = Guid.NewGuid().ToString();
+				Save();
+			}
+
+			if(!Instance.MigratedSessionRecapToRight)
+			{
+				Instance.MigratedSessionRecapToRight = true;
+				if(Instance.SessionRecapLeft == 0 && Instance.SessionRecapTop == 15)
+					Instance.SessionRecapLeft = 100;
 				Save();
 			}
 		}
