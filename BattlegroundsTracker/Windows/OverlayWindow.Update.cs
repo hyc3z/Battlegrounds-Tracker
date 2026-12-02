@@ -240,10 +240,27 @@ namespace Hearthstone_Deck_Tracker.Windows
 
 		public double AutoScaling { get; set; } = 1;
 
+		internal double GetClampedSessionRecapLeft()
+		{
+			var scale = Config.Instance.OverlaySessionRecapScaling / 100.0;
+			var baseWidth = BattlegroundsSession.ActualWidth > 0 ? BattlegroundsSession.ActualWidth : BattlegroundsSession.Width;
+			var panelWidth = double.IsNaN(baseWidth) ? 240 * scale : baseWidth * scale;
+			var maxLeft = Math.Max(0, Width - panelWidth);
+			return Math.Max(0, Math.Min(maxLeft, Width * Config.Instance.SessionRecapLeft / 100));
+		}
+
+		internal double GetClampedSessionRecapTop()
+		{
+			var scale = Config.Instance.OverlaySessionRecapScaling / 100.0;
+			var panelHeight = BattlegroundsSession.ActualHeight > 0 ? BattlegroundsSession.ActualHeight * scale : 0;
+			var maxTop = Math.Max(0, Height - panelHeight);
+			return Math.Max(0, Math.Min(maxTop, Height * Config.Instance.SessionRecapTop / 100));
+		}
+
 		private void UpdateElementPositions()
 		{
-			Canvas.SetTop(BattlegroundsSessionStackPanel, Height * Config.Instance.SessionRecapTop / 100);
-			Canvas.SetLeft(BattlegroundsSessionStackPanel, Width * Config.Instance.SessionRecapLeft / 100);
+			Canvas.SetTop(BattlegroundsSessionStackPanel, GetClampedSessionRecapTop());
+			Canvas.SetLeft(BattlegroundsSessionStackPanel, GetClampedSessionRecapLeft());
 		}
 
 		internal void UpdateElementSizes()
