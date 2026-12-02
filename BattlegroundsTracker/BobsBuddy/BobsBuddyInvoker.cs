@@ -41,6 +41,11 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		private const int MinimumSimulationsToReportSentry = 2500;
 		private const int LichKingDelay = 2000;
 
+		// HDT upstream version that the bundled lib/BobsBuddy.dll and lib/HearthDb.dll correspond to.
+		// Remote.Config.Data.BobsBuddy.MinRequiredVersion uses HDT's versioning (e.g. 1.61.1),
+		// whereas BattlegroundsTracker uses its own versioning (0.1.x / 2.0.0-alpha.x).
+		internal static readonly Version UpstreamHdtVersion = new Version(1, 61, 3);
+
 		internal static int ThreadCount => Environment.ProcessorCount / 2;
 
 		private readonly GameV2 _game;
@@ -52,7 +57,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			{
 				var verStr = Remote.Config.Data?.BobsBuddy?.SentryMinRequiredVersion ?? string.Empty;
 				if(Version.TryParse(verStr, out var requiredVersion))
-					return Helper.GetCurrentVersion() >= requiredVersion;
+					return UpstreamHdtVersion >= requiredVersion;
 				return false;
 			}
 		}
@@ -202,7 +207,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 		internal static bool IsUpdateRequired =>
 			Version.TryParse(Remote.Config.Data?.BobsBuddy?.MinRequiredVersion, out var requiredVersion)
-			&& requiredVersion > Helper.GetCurrentVersion();
+			&& requiredVersion > UpstreamHdtVersion;
 
 		private static bool _requiredUpdateCheckForced;
 
@@ -921,7 +926,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				inputPlayer.UndeadHealthBonus = pUndeadBonus.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_2);   // attached
 			}
 
-			var pBeastBonus = playerAttached.FirstOrDefault(x => x.CardId == NonCollectible.Neutral.TimewarpedGoldrinn_TimewarpedGoldrinnPlayerEnchantDnt);
+			var pBeastBonus = playerAttached.FirstOrDefault(x => x.CardId == NonCollectible.Neutral.TimewarpedGoldrinn_GoldrinnsBlessingPlayerEnchantDnt);
 			if(pBeastBonus != null)
 			{
 				inputPlayer.BeastAttackBonus = pBeastBonus.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_1);   // attached
@@ -952,6 +957,9 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			var pAncestralAutomaton = playerAttached.FirstOrDefault(x => x.CardId == NonCollectible.Neutral.AncestralAutomaton_AncestralAutomatonPlayerEnchantDnt);
 			if(pAncestralAutomaton != null)
 				inputPlayer.AncestralAutomatonCounter = pAncestralAutomaton.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_1);   // attached
+			var pGrowingOoze = playerAttached.FirstOrDefault(x => x.CardId == NonCollectible.Neutral.GrowingOoze_GrowingOozePlayerEnchantDnt);
+			if(pGrowingOoze != null)
+				inputPlayer.GrowingOozeCounter = pGrowingOoze.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_1);   // attached
 			var pBeetle = playerAttached.FirstOrDefault(x => x.CardId == NonCollectible.Neutral.RunedProgenitor_BeetleArmyPlayerEnchantDnt);
 			if(pBeetle != null)
 			{

@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
 using Hearthstone_Deck_Tracker.Annotations;
+using Hearthstone_Deck_Tracker.BobsBuddy;
 using Hearthstone_Deck_Tracker.Commands;
 using Hearthstone_Deck_Tracker.HsReplay;
 using Hearthstone_Deck_Tracker.Utility;
@@ -122,9 +123,9 @@ namespace Hearthstone_Deck_Tracker.FlyoutControls.Options.Overlay
 			else
 			{
 				var verStr = Remote.Config.Data?.BobsBuddy?.MinRequiredVersion;
-				if(Version.TryParse(verStr, out var requiredVersion) && requiredVersion > Helper.GetCurrentVersion())
+				if(Version.TryParse(verStr, out var requiredVersion) && requiredVersion > BobsBuddyInvoker.UpstreamHdtVersion)
 				{
-					TextBobsBuddyDisabled.Text = $"Requires HDT v{requiredVersion}";
+					TextBobsBuddyDisabled.Text = $"需要同步 HDT v{requiredVersion} 或更高版本";
 					enabled = false;
 				}
 			}
