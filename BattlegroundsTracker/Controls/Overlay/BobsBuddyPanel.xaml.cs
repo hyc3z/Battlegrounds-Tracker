@@ -519,6 +519,7 @@ private static bool IsUpdateDownloaded => false;
 			PlayerAverageDamageOpacity = SoftLabelOpacity;
 			OpponentAverageDamageOpacity = SoftLabelOpacity;
 			State = BobsBuddyState.Initial;
+			BobsBuddyInvoker.ClearLastCombat();
 			OnPropertyChanged(nameof(RerunVisibility));
 			ClearErrorState();
 			if(BobsBuddyInvoker.IsUpdateRequired)
@@ -591,6 +592,7 @@ private static bool IsUpdateDownloaded => false;
 
 		internal void SetState(BobsBuddyState state)
 		{
+			OnPropertyChanged(nameof(RerunVisibility));
 			if(State == state)
 				return;
 			var lastState = State;
