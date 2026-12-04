@@ -104,6 +104,7 @@ namespace Hearthstone_Deck_Tracker
 
 			Log.Info("Game is now in menu.");
 			_game.IsInMenu = true;
+			BobsBuddyInvoker.ClearLastCombat();
 			Core.Overlay.HideTimers();
 			Core.Overlay.HideSecrets();
 			Core.Overlay.Update(true);

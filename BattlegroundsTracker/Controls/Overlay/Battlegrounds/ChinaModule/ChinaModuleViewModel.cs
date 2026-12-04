@@ -265,13 +265,28 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.ChinaModule
 		        var serverInfo = Core.Game.MetaData.ServerInfo;
 		        HdtToolsActionState = HDTToolsActionState.InProgress;
 
-		        var succeeded = await BattlegroundsChinaModule.RunHDTTools(
-			        serverInfo.Address,
-			        serverInfo.Port);
+		        // Set IsChinaModuleActive before dropping the socket: HDTTools disconnects in ~10ms while
+		        // RunWithTask polls every 500ms, so Hearthstone's Gameplay.Start reconnect line often arrives
+		        // before RunHDTTools returns. Without this, LoadingScreenHandler treats the reconnect as a
+		        // brand-new game and resets GameId / Bob's Buddy rerun state.
+		        var wasChinaModuleActive = Core.Game.IsChinaModuleActive;
+		        Core.Game.IsChinaModuleActive = true;
+
+		        bool succeeded;
+		        try
+		        {
+			        succeeded = await BattlegroundsChinaModule.RunHDTTools(
+				        serverInfo.Address,
+				        serverInfo.Port);
+		        }
+		        catch
+		        {
+			        Core.Game.IsChinaModuleActive = wasChinaModuleActive;
+			        throw;
+		        }
 
 		        if(succeeded)
 		        {
-			        Core.Game.IsChinaModuleActive = true;
 			        HdtToolsActionState = HDTToolsActionState.Succeeded;
 			        if(Core.Game.CurrentGameStats != null)
 			        {
@@ -284,6 +299,7 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.ChinaModule
 		        }
 		        else
 		        {
+			        Core.Game.IsChinaModuleActive = wasChinaModuleActive;
 			        HdtToolsActionState = HDTToolsActionState.Failed;
 		        }
 	        }

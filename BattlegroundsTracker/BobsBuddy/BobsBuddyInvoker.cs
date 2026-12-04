@@ -116,6 +116,8 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 		internal static Task RerunLastCombatAsync() => _lastCombat?.RerunAsync() ?? Task.CompletedTask;
 
+		internal static void ClearLastCombat() => _lastCombat = null;
+
 		private BobsBuddyPlayer DuosInputPlayer = new BobsBuddyPlayer(null);
 		private BobsBuddyPlayer DuosInputOpponent = new BobsBuddyPlayer(null);
 		private BobsBuddyPlayer? DuosInputPlayerTeammate;
@@ -127,7 +129,11 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			{
 				Log.Debug("New GameId. Clearing instances...");
 				_instances.Clear();
-				_lastCombat = null;
+				var isReconnect = Core.Game.IsChinaModuleActive
+					|| (Core.Game.CurrentGameStats?.IsReconnect ?? false)
+					|| (_lastCombat != null && !Core.Game.IsInMenu && (turn == 0 || turn == _lastCombat._turn));
+				if(!isReconnect)
+					_lastCombat = null;
 			}
 			_currentGameId = gameId;
 
@@ -423,6 +429,19 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 				if(_input != null && !_game.IsBattlegroundsDuosMatch)
 					_lastCombat = this;
+				else if(_lastCombat != null && _lastCombat != this && _lastCombat._input != null)
+				{
+					// A reconnect created a fresh invoker with no snapshot; keep the last combat's
+					// state in sync so the rerun button stays usable during shopping and hides on game over.
+					if(isGameOver && _lastCombat.State != BobsBuddyState.Initial)
+						_lastCombat.State = _lastCombat.State == BobsBuddyState.CombatPartial
+							? BobsBuddyState.GameOverAfterPartial
+							: BobsBuddyState.GameOver;
+					else if(!isGameOver && _lastCombat.State is BobsBuddyState.Combat or BobsBuddyState.CombatPartial)
+						_lastCombat.State = _lastCombat.State == BobsBuddyState.CombatPartial
+							? BobsBuddyState.ShoppingAfterPartial
+							: BobsBuddyState.Shopping;
+				}
 
 				if(HasErrorState())
 				{
