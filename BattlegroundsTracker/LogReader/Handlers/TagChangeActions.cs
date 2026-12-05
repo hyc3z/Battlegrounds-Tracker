@@ -196,7 +196,49 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				}
 
 				game.CounterManager.HandleTagChange(tag, gameState, id, value, prevValue);
+				HandleBattlegroundsGlobalStatsTagChange(tag, game);
 			};
+		}
+
+		private static void HandleBattlegroundsGlobalStatsTagChange(GameTag tag, IGame game)
+		{
+			if(!game.IsBattlegroundsMatch)
+				return;
+
+			switch(tag)
+			{
+				case TAG_SCRIPT_DATA_NUM_1:
+				case TAG_SCRIPT_DATA_NUM_2:
+				case TAG_SCRIPT_DATA_NUM_3:
+				case ZONE:
+				case ATTACHED:
+				case CONTROLLER:
+				case CARDTYPE:
+				case TAVERN_SPELL_ATTACK_INCREASE:
+				case TAVERN_SPELL_HEALTH_INCREASE:
+				case BACON_BLOODGEMBUFFATKVALUE:
+				case BACON_BLOODGEMBUFFHEALTHVALUE:
+				case BACON_ELEMENTAL_BUFFATKVALUE:
+				case BACON_ELEMENTAL_BUFFHEALTHVALUE:
+				case BACON_PIRATE_BUFFATKVALUE:
+				case BACON_PIRATE_BUFFHEALTHVALUE:
+				case BACON_FREE_REFRESH_COUNT:
+				case BACON_PLAYER_EXTRA_GOLD_NEXT_TURN:
+				case BaconMaxGold:
+				case (GameTag)4468:
+				case (GameTag)4469:
+				case BACON_EVOLUTION_CARD_ID:
+				case BACON_EVOLUTION_CARD_OVERWRITE_ATK:
+				case BACON_EVOLUTION_CARD_OVERWRITE_HEALTH:
+				case BACON_OLD_GOD_ATTACK:
+				case BACON_OLD_GOD_HEALTH:
+				case BACON_GLOBAL_OLD_GOD_DBID:
+				case HERO_ENTITY:
+				case STEP:
+				case TURN:
+					Core.Game.BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
+					break;
+			}
 		}
 
 		private void OnBattlegroundsSetupChange(int value, int prevValue, IGame game, IHsGameState gameState)

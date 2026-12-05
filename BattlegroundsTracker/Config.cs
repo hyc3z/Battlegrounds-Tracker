@@ -915,6 +915,9 @@ namespace Hearthstone_Deck_Tracker
 		public bool ShowSessionRecapLatestGames = true;
 
 		[DefaultValue(true)]
+		public bool ShowBattlegroundsGlobalStats = true;
+
+		[DefaultValue(true)]
 		public bool ShowBattlegroundsTier7SessionCompStats = true;
 
 		[DefaultValue(null)]

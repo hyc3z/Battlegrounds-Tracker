@@ -234,8 +234,8 @@ namespace Hearthstone_Deck_Tracker.Windows
 
 		public void UpdateScaling()
 		{
-			BattlegroundsSession.RenderTransform = new ScaleTransform(Config.Instance.OverlaySessionRecapScaling / 100,
-																	Config.Instance.OverlaySessionRecapScaling / 100);
+			var scale = Config.Instance.OverlaySessionRecapScaling / 100;
+			BattlegroundsSessionStackPanel.RenderTransform = new ScaleTransform(scale, scale);
 		}
 
 		public double AutoScaling { get; set; } = 1;
@@ -243,8 +243,10 @@ namespace Hearthstone_Deck_Tracker.Windows
 		internal double GetClampedSessionRecapLeft()
 		{
 			var scale = Config.Instance.OverlaySessionRecapScaling / 100.0;
-			var baseWidth = BattlegroundsSession.ActualWidth > 0 ? BattlegroundsSession.ActualWidth : BattlegroundsSession.Width;
-			var panelWidth = double.IsNaN(baseWidth) ? 240 * scale : baseWidth * scale;
+			var baseWidth = BattlegroundsSessionStackPanel.ActualWidth > 0
+				? BattlegroundsSessionStackPanel.ActualWidth
+				: (BattlegroundsSession.ActualWidth > 0 ? BattlegroundsSession.ActualWidth : BattlegroundsSession.Width);
+			var panelWidth = double.IsNaN(baseWidth) || baseWidth <= 0 ? 240 * scale : baseWidth * scale;
 			var maxLeft = Math.Max(0, Width - panelWidth);
 			return Math.Max(0, Math.Min(maxLeft, Width * Config.Instance.SessionRecapLeft / 100));
 		}
@@ -252,9 +254,25 @@ namespace Hearthstone_Deck_Tracker.Windows
 		internal double GetClampedSessionRecapTop()
 		{
 			var scale = Config.Instance.OverlaySessionRecapScaling / 100.0;
-			var panelHeight = BattlegroundsSession.ActualHeight > 0 ? BattlegroundsSession.ActualHeight * scale : 0;
+			var baseHeight = BattlegroundsSessionStackPanel.ActualHeight > 0
+				? BattlegroundsSessionStackPanel.ActualHeight
+				: BattlegroundsSession.ActualHeight;
+			var panelHeight = baseHeight > 0 ? baseHeight * scale : 0;
 			var maxTop = Math.Max(0, Height - panelHeight);
 			return Math.Max(0, Math.Min(maxTop, Height * Config.Instance.SessionRecapTop / 100));
+		}
+
+		private void BattlegroundsSessionStackPanel_OnSizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			if(!_lmbDown)
+				UpdateElementPositions();
+
+			if(_uiMovable && _movableElements.TryGetValue(BattlegroundsSessionStackPanel, out var grip))
+			{
+				var scale = Config.Instance.OverlaySessionRecapScaling / 100.0;
+				grip.Width = BattlegroundsSessionStackPanel.ActualWidth > 0 ? BattlegroundsSessionStackPanel.ActualWidth * scale : 0;
+				grip.Height = BattlegroundsSessionStackPanel.ActualHeight > 0 ? BattlegroundsSessionStackPanel.ActualHeight * scale : 0;
+			}
 		}
 
 		private void UpdateElementPositions()
@@ -392,16 +410,34 @@ namespace Hearthstone_Deck_Tracker.Windows
 
 		public void UpdateBattlegroundsSessionVisibility()
 		{
-			var show = _game.IsRunning
-			    && (Config.Instance.ShowSessionRecap || _uiMovable)
-				&& InBattlegroundsScene
-				&& (SceneHandler.Scene == Mode.GAMEPLAY || Config.Instance.ShowSessionRecapBetweenGames);
+			var showSessionRecap = (_game.IsRunning
+					&& (Config.Instance.ShowSessionRecap || _uiMovable)
+					&& InBattlegroundsScene
+					&& (SceneHandler.Scene == Mode.GAMEPLAY || Config.Instance.ShowSessionRecapBetweenGames))
+				|| (_game.IsChinaModuleActive && Config.Instance.ShowSessionRecap);
 
-			if(show || (_game.IsChinaModuleActive && Config.Instance.ShowSessionRecap))
+			var showGlobalStats = (_game.IsRunning
+					&& Config.Instance.ShowBattlegroundsGlobalStats
+					&& InBattlegroundsScene
+					&& (SceneHandler.Scene == Mode.GAMEPLAY || _uiMovable))
+				|| (_game.IsChinaModuleActive && Config.Instance.ShowBattlegroundsGlobalStats);
+
+			BattlegroundsSession.Visibility = showSessionRecap ? Visible : Collapsed;
+			BattlegroundsGlobalStats.Visibility = showGlobalStats ? Visible : Collapsed;
+			BattlegroundsGlobalStats.Margin = showSessionRecap ? new Thickness(0, 6, 0, 0) : new Thickness(0);
+
+			if(showSessionRecap || showGlobalStats)
 			{
 				FadeAnimation.SetVisibility(BattlegroundsSessionStackPanel, Visible);
-				BattlegroundsSessionViewModelVM.Update();
-				Core.Game.BattlegroundsSessionViewModel.UpdateSectionsVisibilities();
+				if(showSessionRecap)
+				{
+					BattlegroundsSessionViewModelVM.Update();
+					Core.Game.BattlegroundsSessionViewModel.UpdateSectionsVisibilities();
+				}
+				if(showGlobalStats)
+				{
+					BattlegroundsGlobalStatsViewModel.Update();
+				}
 			}
 			else
 			{

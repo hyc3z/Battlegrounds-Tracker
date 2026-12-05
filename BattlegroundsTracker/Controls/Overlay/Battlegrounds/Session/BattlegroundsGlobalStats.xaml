@@ -1,0 +1,97 @@
+<UserControl x:Class="Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Session.BattlegroundsGlobalStats"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:hearthstoneDeckTracker="clr-namespace:Hearthstone_Deck_Tracker"
+             xmlns:local="clr-namespace:Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Session"
+             mc:Ignorable="d"
+             Width="240">
+    <Border
+        BorderBrush="#4A5256"
+        BorderThickness="1"
+        CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource AncestorType=local:BattlegroundsGlobalStats}}"
+        Width="240">
+        <Grid>
+            <Border
+                x:Name="BorderMask"
+                Background="#2E3235"
+                CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource AncestorType=local:BattlegroundsGlobalStats}}" />
+            <StackPanel VerticalAlignment="Top">
+                <StackPanel.OpacityMask>
+                    <VisualBrush Visual="{Binding ElementName=BorderMask}" />
+                </StackPanel.OpacityMask>
+                <Border BorderBrush="#4A5256" BorderThickness="0,0,0,1" Background="#1C2022">
+                    <hearthstoneDeckTracker:HearthstoneTextBlock
+                        Text="{Binding HeaderLabel}"
+                        d:Text="全局属性"
+                        FontSize="13"
+                        HorizontalAlignment="Center"
+                        Margin="0,6" />
+                </Border>
+                <Border Background="#2E3235" Height="30" Visibility="{Binding EmptyVisibility}">
+                    <TextBlock
+                        Text="{Binding EmptyLabel}"
+                        d:Text="暂无全局加成"
+                        FontSize="12"
+                        Foreground="#8C969C"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Buffs}" Visibility="{Binding ItemsVisibility}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:BattlegroundsBuffItemViewModel}">
+                            <Canvas Height="30" Background="#AA000000">
+                                <Border BorderBrush="#1C2022" BorderThickness="0,1,0,0">
+                                    <Canvas Height="30" Width="238" ClipToBounds="True">
+                                        <Image
+                                            Canvas.Left="-35"
+                                            Canvas.Top="3"
+                                            Source="{Binding CardImage.Asset}"
+                                            Height="30"
+                                            Width="140"
+                                            Margin="-10,-3,0,0"
+                                            RenderOptions.BitmapScalingMode="Fant">
+                                            <Image.OpacityMask>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                    <GradientStop Color="#AA000000" Offset="0" />
+                                                    <GradientStop Color="Transparent" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Image.OpacityMask>
+                                        </Image>
+                                        <Grid Height="30" Width="238">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <hearthstoneDeckTracker:HearthstoneTextBlock
+                                                Grid.Column="0"
+                                                Text="{Binding Name}"
+                                                FontSize="12"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Margin="8,0,6,0" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{Binding ValueText}"
+                                                Foreground="{Binding ValueBrush}"
+                                                FontSize="13"
+                                                FontWeight="Bold"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,10,0">
+                                                <TextBlock.Effect>
+                                                    <DropShadowEffect BlurRadius="2" ShadowDepth="1" Direction="270" Color="#DD000000" />
+                                                </TextBlock.Effect>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Canvas>
+                                </Border>
+                            </Canvas>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

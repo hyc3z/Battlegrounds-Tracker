@@ -523,6 +523,7 @@ namespace Hearthstone_Deck_Tracker
 				Core.Overlay.HideBattlegroundsHeroPanel();
 				Core.Overlay.HideBattlegroundsTimewarpPanel();
 				Core.Overlay.BattlegroundsSessionViewModelVM.Update();
+				Core.Game.BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
 
 				if(_game.IsBattlegroundsMatch)
 				{
@@ -714,6 +715,7 @@ namespace Hearthstone_Deck_Tracker
 				if(_game.CurrentGameStats != null)
 					_game.CurrentGameStats.BattlegroundsDetails = new BattlegroundsLobbyDetails();
 				Core.Overlay.BattlegroundsSessionViewModelVM.Update();
+				Core.Game.BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
 				Core.Overlay.BattlegroundsHeroGuideListViewModel.Update();
 				Core.Overlay.BattlegroundsAnomalyGuideListViewModel.Update();
 				Core.Overlay.BattlegroundsTrinketGuideListViewModel.Update();
@@ -770,6 +772,7 @@ namespace Hearthstone_Deck_Tracker
 
 					Core.Overlay.ShowBgsTopBarAndBobsBuddyPanel();
 					Core.Overlay.BattlegroundsSessionViewModelVM.Update();
+					Core.Game.BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
 					Core.Overlay.BattlegroundsAnomalyGuideListViewModel.Update();
 					Core.Overlay.BattlegroundsTrinketGuideListViewModel.Update();
 					Core.Overlay.BattlegroundsQuestGuideListViewModel.Update();
@@ -1409,6 +1412,7 @@ namespace Hearthstone_Deck_Tracker
 		{
 			_game.Player.MaxGold = value;
 			Core.UpdatePlayerResourcesWidget();
+			Core.Game.BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
 		}
 
 		public void HandlePlayerCorpsesLeftChange(int value)
