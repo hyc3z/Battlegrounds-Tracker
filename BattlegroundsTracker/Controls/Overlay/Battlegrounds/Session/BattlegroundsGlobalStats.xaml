@@ -26,31 +26,33 @@
                         Text="{Binding HeaderLabel}"
                         d:Text="全局属性"
                         FontSize="13"
+                        FontWeight="SemiBold"
                         HorizontalAlignment="Center"
                         Margin="0,6" />
                 </Border>
-                <Border Background="#2E3235" Height="30" Visibility="{Binding EmptyVisibility}">
+                <Border Background="#2E3235" Height="34" Visibility="{Binding EmptyVisibility}">
                     <TextBlock
                         Text="{Binding EmptyLabel}"
                         d:Text="暂无全局加成"
                         FontSize="12"
-                        Foreground="#8C969C"
+                        Foreground="#FFFFFF"
+                        Opacity=".5"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
                 </Border>
                 <ItemsControl ItemsSource="{Binding Buffs}" Visibility="{Binding ItemsVisibility}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:BattlegroundsBuffItemViewModel}">
-                            <Canvas Height="30" Background="#AA000000">
+                            <Canvas Height="34" Background="#AA000000">
                                 <Border BorderBrush="#1C2022" BorderThickness="0,1,0,0">
-                                    <Canvas Height="30" Width="238" ClipToBounds="True">
+                                    <Canvas Height="34" Width="238" ClipToBounds="True">
                                         <Image
                                             Canvas.Left="-35"
-                                            Canvas.Top="3"
+                                            Canvas.Top="5"
                                             Source="{Binding CardImage.Asset}"
-                                            Height="30"
-                                            Width="140"
-                                            Margin="-10,-3,0,0"
+                                            Height="34"
+                                            Width="145"
+                                            Margin="-10,-5,0,0"
                                             RenderOptions.BitmapScalingMode="Fant">
                                             <Image.OpacityMask>
                                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -59,31 +61,28 @@
                                                 </LinearGradientBrush>
                                             </Image.OpacityMask>
                                         </Image>
-                                        <Grid Height="30" Width="238">
+                                        <Grid Height="34" Width="238">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="2.7*" />
+                                                <ColumnDefinition Width="1*" />
                                             </Grid.ColumnDefinitions>
-                                            <hearthstoneDeckTracker:HearthstoneTextBlock
+                                            <!-- Use OutlinedTextBlock directly inside DataTemplate so HearthstoneTextBlock's local FontSize=20 does not override FontSize=13 -->
+                                            <hearthstoneDeckTracker:OutlinedTextBlock
                                                 Grid.Column="0"
                                                 Text="{Binding Name}"
-                                                FontSize="12"
+                                                FontFamily="/BattlegroundsTracker;component/Resources/#Chunkfive"
+                                                FontSize="13"
+                                                TextWrapping="NoWrap"
                                                 HorizontalAlignment="Left"
                                                 VerticalAlignment="Center"
-                                                Margin="8,0,6,0" />
+                                                Margin="8,0,4,0" />
                                             <TextBlock
                                                 Grid.Column="1"
                                                 Text="{Binding ValueText}"
                                                 Foreground="{Binding ValueBrush}"
                                                 FontSize="13"
-                                                FontWeight="Bold"
-                                                HorizontalAlignment="Right"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,10,0">
-                                                <TextBlock.Effect>
-                                                    <DropShadowEffect BlurRadius="2" ShadowDepth="1" Direction="270" Color="#DD000000" />
-                                                </TextBlock.Effect>
-                                            </TextBlock>
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" />
                                         </Grid>
                                     </Canvas>
                                 </Border>

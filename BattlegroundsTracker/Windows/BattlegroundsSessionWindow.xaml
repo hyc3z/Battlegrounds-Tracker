@@ -9,7 +9,7 @@
         lex:LocalizeDictionary.DesignCulture="en"
         lex:ResxLocalizationProvider.DefaultAssembly="BattlegroundsTracker"
         lex:ResxLocalizationProvider.DefaultDictionary="Strings"
-        Title="{lex:Loc Options_Overlay_Battlegrounds_Group_Label}"
+        Title="对局战绩"
         SizeToContent="WidthAndHeight"
         ResizeMode="CanMinimize"
         Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
