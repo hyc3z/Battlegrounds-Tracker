@@ -98,6 +98,7 @@ namespace Hearthstone_Deck_Tracker.FlyoutControls.Options.Overlay
 			CheckboxShowMinionsBanned.IsChecked = Config.Instance.ShowSessionRecapMinionsBanned;
 			CheckboxShowStartCurrentMMR.IsChecked = Config.Instance.ShowSessionRecapStartCurrentMMR;
 			CheckboxShowLatestGames.IsChecked = Config.Instance.ShowSessionRecapLatestGames;
+			CheckboxShowBattlegroundsGlobalStats.IsChecked = Config.Instance.ShowBattlegroundsGlobalStats;
 			CheckboxShowSessionRecapBetweenGames.IsChecked = Config.Instance.ShowSessionRecapBetweenGames;
 			CheckboxShowExternalWindow.IsChecked = Config.Instance.BattlegroundsSessionRecapWindowOnStart;
 
@@ -661,6 +662,24 @@ namespace Hearthstone_Deck_Tracker.FlyoutControls.Options.Overlay
 			UpdateSessionRecap();
 			SaveConfig(true);
 			Core.Game.BattlegroundsSessionViewModel.UpdateSectionsVisibilities();
+		}
+
+		private void CheckboxShowBattlegroundsGlobalStats_Checked(object sender, RoutedEventArgs e)
+		{
+			if(!_initialized)
+				return;
+			Config.Instance.ShowBattlegroundsGlobalStats = true;
+			SaveConfig(true);
+			Core.Overlay.UpdateBattlegroundsSessionVisibility();
+		}
+
+		private void CheckboxShowBattlegroundsGlobalStats_Unchecked(object sender, RoutedEventArgs e)
+		{
+			if(!_initialized)
+				return;
+			Config.Instance.ShowBattlegroundsGlobalStats = false;
+			SaveConfig(true);
+			Core.Overlay.UpdateBattlegroundsSessionVisibility();
 		}
 
 		private void CheckboxShowExternalWindow_Checked(object sender, RoutedEventArgs e)

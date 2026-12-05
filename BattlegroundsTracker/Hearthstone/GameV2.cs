@@ -57,6 +57,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 
 		private BattlegroundsSessionViewModel? _battlegroundsSessionViewModel;
 		public BattlegroundsSessionViewModel BattlegroundsSessionViewModel => _battlegroundsSessionViewModel ??= new BattlegroundsSessionViewModel();
+		private BattlegroundsGlobalStatsViewModel? _battlegroundsGlobalStatsViewModel;
+		public BattlegroundsGlobalStatsViewModel BattlegroundsGlobalStatsViewModel => _battlegroundsGlobalStatsViewModel ??= new BattlegroundsGlobalStatsViewModel();
 		public GameMetrics Metrics { get; private set; } = new();
 		public ActiveEffects ActiveEffects { get; }
 		public CounterManager CounterManager { get; }
@@ -477,6 +479,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			PowerLog.Clear();
 			_battlegroundsBoardState?.Reset();
 			_battlegroundsDeityState?.Reset();
+			if(!IsChinaModuleActive)
+				_battlegroundsGlobalStatsViewModel?.Reset();
 			BattlegroundsDuosBoardState = null;
 			_battlegroundsHeroLatestTavernUpTurn = new Dictionary<int, Dictionary<int, int>>();
 			_battlegroundsHeroTriplesByTier = new Dictionary<int, Dictionary<int, int>>();

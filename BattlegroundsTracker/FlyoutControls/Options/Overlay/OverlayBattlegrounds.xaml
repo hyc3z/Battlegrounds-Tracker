@@ -188,6 +188,15 @@
                     Unchecked="CheckboxShowLatestGames_Unchecked"
                     Margin="0,5,0,0"
                 />
+                <CheckBox
+                    x:Name="CheckboxShowBattlegroundsGlobalStats"
+                    Content="显示全局属性加成面板"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Checked="CheckboxShowBattlegroundsGlobalStats_Checked"
+                    Unchecked="CheckboxShowBattlegroundsGlobalStats_Unchecked"
+                    Margin="0,5,0,0"
+                />
                 <StackPanel Orientation="Horizontal">
                     <Label Content="{lex:Loc Options_Overlay_Battlegrounds_Label_Scaling}" />
                     <Slider

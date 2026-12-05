@@ -86,6 +86,7 @@ namespace Hearthstone_Deck_Tracker.Windows
 		public BattlegroundsCompsGuidesViewModel BattlegroundsCompsGuidesVM { get; } = new();
 		public BattlegroundsMinionsViewModel BattlegroundsMinionsVM { get; } = new();
 		public BattlegroundsSessionViewModel BattlegroundsSessionViewModelVM => Core.Game.BattlegroundsSessionViewModel;
+		public BattlegroundsGlobalStatsViewModel BattlegroundsGlobalStatsViewModel => Core.Game.BattlegroundsGlobalStatsViewModel;
 		public BattlegroundsHeroPickingViewModel BattlegroundsHeroPickingViewModel { get; } = new();
 		public BattlegroundsQuestPickingViewModel BattlegroundsQuestPickingViewModel { get; } = new();
 		public BattlegroundsTrinketPickingViewModel BattlegroundsTrinketPickingViewModel { get; } = new();
@@ -865,6 +866,7 @@ namespace Hearthstone_Deck_Tracker.Windows
 
 			ChinaModuleVM.Reset();
 			HideBgsChinaModulePanel();
+			BattlegroundsGlobalStatsViewModel.Reset();
 		}
 
 		private bool _bgsTopBarTeardownPending;
