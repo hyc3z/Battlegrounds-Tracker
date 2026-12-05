@@ -64,12 +64,12 @@ jobs:
 
       - name: Build and package
         run: |
-          $arguments = @("-Configuration", "Release")
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             # Pass the tag (without the leading "v") so the assembly & installer versions match the release.
-            $arguments += @("-Version", ($env:GITHUB_REF_NAME -replace "^v", ""))
+            .\package.ps1 -Configuration Release -Version ($env:GITHUB_REF_NAME -replace "^v", "")
+          } else {
+            .\package.ps1 -Configuration Release
           }
-          .\package.cmd @arguments
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
