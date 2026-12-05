@@ -59,6 +59,12 @@ namespace Hearthstone_Deck_Tracker
 			Core.Initialize();
 		}
 
+		private void App_OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+		{
+			// Triggered on Windows logoff/shutdown and by Windows Restart Manager during installer upgrades/uninstalls.
+			Core.HandleSessionEnding();
+		}
+
 		private void HandleManipulationBoundaryFeedback(object sender, ManipulationBoundaryFeedbackEventArgs e) => e.Handled = true;
 	}
 }

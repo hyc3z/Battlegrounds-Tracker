@@ -64,7 +64,14 @@ any data.
 - .NET Framework 4.7.2 or newer (included in current Windows versions).
 - Hearthstone. The tracker writes the required log configuration on its own.
 
-### Build
+### Installation
+
+Download the latest release from [GitHub Releases](https://github.com/hyc3z/Battlegrounds-Tracker/releases):
+
+- **Installer (recommended)**: `BattlegroundsTracker-v<version>-win-x64-setup.exe` — per-user Windows installer (no administrator prompt required; installs to `%LOCALAPPDATA%\Programs\BattlegroundsTracker`, creates Start Menu & optional Desktop shortcuts, supports optional launch on Windows startup, and upgrades existing installations in place while keeping your settings and stats).
+- **Portable**: `BattlegroundsTracker-v<version>-win-x64-portable.zip` — extract anywhere and run `BattlegroundsTracker.exe`.
+
+### Build & Package
 
 ```cmd
 build.cmd
@@ -74,6 +81,12 @@ or, if PowerShell scripts are enabled:
 
 ```powershell
 .\build.ps1
+```
+
+To build a full release bundle (`*-setup.exe`, `*-portable.zip`, and `SHA256SUMS.txt` in `release-artifacts\`, requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```cmd
+package.cmd
 ```
 
 The script locates the .NET SDK (for `Microsoft.NET.Sdk.WindowsDesktop`) and the Visual Studio Build
@@ -90,9 +103,9 @@ Notes:
   library and can be opened in Visual Studio / Rider as usual.
 
 No local toolchain? The GitHub Actions workflow [`.github/workflows/build.yml`](.github/workflows/build.yml)
-builds every push and pull request and uploads the packaged app as the `BattlegroundsTracker-win-x64`
-artifact. Pushing a `v*` tag (e.g. `git tag v0.1.1 && git push origin v0.1.1`) additionally creates a
-GitHub Release with `BattlegroundsTracker-v0.1.1-win-x64.zip` attached.
+builds every push and pull request and uploads the release bundle (`*-setup.exe`, `*-portable.zip`, `SHA256SUMS.txt`) as the `BattlegroundsTracker-win-x64`
+artifact. Pushing a `v*` tag (e.g. `git tag v0.1.12 && git push origin v0.1.12`) additionally creates a
+GitHub Release with the installer, portable archive, and checksums attached.
 
 ### One-click build & run
 
@@ -207,7 +220,14 @@ Battlegrounds Tracker（酒馆战棋助手）是一个只保留《炉石传说�
 - .NET Framework 4.7.2 或更高版本（当前 Windows 已自带）。
 - 安装炉石传说。日志配置由程序自动写入。
 
-### 构建
+### 下载与安装
+
+前往 [GitHub Releases](https://github.com/hyc3z/Battlegrounds-Tracker/releases) 下载最新版本：
+
+- **安装程序（推荐）**：`BattlegroundsTracker-v<版本号>-win-x64-setup.exe` —— 免管理员权限的中文图形化安装向导（默认安装到当前用户 `%LOCALAPPDATA%\Programs\BattlegroundsTracker`，自动创建开始菜单与可选桌面快捷方式、可选开机自启，后续覆盖安装自动关闭运行中的旧版并完整保留历史配置与战绩）。
+- **绿色便携包**：`BattlegroundsTracker-v<版本号>-win-x64-portable.zip` —— 解压到任意目录后直接运行 `BattlegroundsTracker.exe`。
+
+### 构建与打包
 
 ```cmd
 build.cmd
@@ -217,6 +237,12 @@ build.cmd
 
 ```powershell
 .\build.ps1
+```
+
+构建完整发布产物（在 `release-artifacts\` 下生成 `*-setup.exe` 安装包、`*-portable.zip` 便携包和 `SHA256SUMS.txt` 校验文件，需安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php)）：
+
+```cmd
+package.cmd
 ```
 
 脚本会自动定位 .NET SDK（提供 `Microsoft.NET.Sdk.WindowsDesktop`）和 Visual Studio Build Tools 的
@@ -233,9 +259,9 @@ MSBuild，设置 SDK 风格 WPF 工程所需的环境变量，产物输出到
   Visual Studio / Rider 打开。
 
 本机没有构建环境也可以：GitHub Actions 工作流 [`.github/workflows/build.yml`](.github/workflows/build.yml)
-会在每次 push / pull request 时自动构建，并把打好包的程序作为 `BattlegroundsTracker-win-x64`
-artifact 上传。推送 `v*` 标签（例如 `git tag v0.1.1 && git push origin v0.1.1`）还会额外创建
-GitHub Release，并附带 `BattlegroundsTracker-v0.1.1-win-x64.zip`。
+会在每次 push / pull request 时自动构建，并把安装包、便携包与校验文件作为 `BattlegroundsTracker-win-x64`
+artifact 上传。推送 `v*` 标签（例如 `git tag v0.1.12 && git push origin v0.1.12`）还会自动创建
+GitHub Release 并上传 `*-setup.exe`、`*-portable.zip` 与 `SHA256SUMS.txt`。
 
 ### 一键构建并运行
 

@@ -50,20 +50,32 @@ jobs:
             choco install netfx-4.7.2-devpack -y --no-progress
           }
 
-      - name: Build
+      - name: Ensure Inno Setup 6
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          }
+          if (Test-Path $iscc) {
+            Write-Host "Inno Setup already installed: $iscc"
+          } else {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build and package
         run: |
           $arguments = @("-Configuration", "Release")
           if ($env:GITHUB_REF_TYPE -eq "tag") {
-            # Pass the tag (without the leading "v") so the assembly version matches the release.
+            # Pass the tag (without the leading "v") so the assembly & installer versions match the release.
             $arguments += @("-Version", ($env:GITHUB_REF_NAME -replace "^v", ""))
           }
-          .\build.cmd @arguments
+          .\package.cmd @arguments
 
-      - name: Upload build
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: BattlegroundsTracker-win-x64
-          path: BattlegroundsTracker/bin/x64/Release
+          path: release-artifacts/*
           if-no-files-found: error
           retention-days: 14
 
@@ -78,21 +90,16 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Download build
+      - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           name: BattlegroundsTracker-win-x64
-          path: app
-
-      - name: Package
-        run: |
-          name="BattlegroundsTracker-${{ github.ref_name }}-win-x64"
-          mv app "$name"
-          zip -r "$name.zip" "$name"
+          path: release-artifacts
 
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: BattlegroundsTracker-${{ github.ref_name }}-win-x64.zip
+          files: release-artifacts/*
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           fail_on_unmatched_files: true

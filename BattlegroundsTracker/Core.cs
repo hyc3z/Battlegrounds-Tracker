@@ -58,6 +58,7 @@ namespace Hearthstone_Deck_Tracker
 
 		public static OverlayWindow Overlay => _overlay ??= new OverlayWindow(Game);
 
+		private static bool _updateOverlay = true;
 		public static bool IsShuttingDown { get; private set; }
 
 		internal static event Action<bool>? GameIsRunningChanged;
@@ -211,6 +212,7 @@ namespace Hearthstone_Deck_Tracker
 			try
 			{
 				Log.Info("Shutting down...");
+				_updateOverlay = false;
 				var logWatcher = LogWatcherManger.Stop(true);
 
 				//wait for update to finish, might otherwise crash when overlay gets disposed
@@ -221,6 +223,7 @@ namespace Hearthstone_Deck_Tracker
 					await Task.Delay(50);
 				}
 
+				IsShuttingDown = true;
 				await logWatcher;
 
 				Windows.CloseAll();
@@ -231,6 +234,34 @@ namespace Hearthstone_Deck_Tracker
 
 				Config.Instance.CleanShutdown = true;
 				Config.Save();
+			}
+			catch(Exception e)
+			{
+				Log.Error(e);
+			}
+		}
+
+		internal static void HandleSessionEnding()
+		{
+			try
+			{
+				Log.Info("Session ending, shutting down cleanly...");
+				IsShuttingDown = true;
+				_updateOverlay = false;
+				_ = LogWatcherManger.Stop(true);
+
+				Windows.CloseAll();
+				_overlay?.Close();
+				_mainWindow?.Close();
+
+				if(_trayIcon != null)
+					_trayIcon.NotifyIcon.Visible = false;
+
+				if(Config.IsLoaded)
+				{
+					Config.Instance.CleanShutdown = true;
+					Config.Save();
+				}
 			}
 			catch(Exception e)
 			{
@@ -255,7 +286,7 @@ namespace Hearthstone_Deck_Tracker
 
 		private static async void UpdateOverlayAsync()
 		{
-			while(true)
+			while(_updateOverlay)
 			{
 				if(User32.GetHearthstoneWindow() != IntPtr.Zero)
 				{
@@ -350,6 +381,8 @@ namespace Hearthstone_Deck_Tracker
 
 				await Task.Delay(UpdateDelay);
 			}
+
+			IsShuttingDown = true;
 		}
 
 		private static async Task<bool> UpdateLogConfigForRunningClient()
