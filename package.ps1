@@ -153,10 +153,21 @@ $artifacts += $portableZipPath
 Remove-Item -Path $stagingRoot -Recurse -Force
 
 # --- 3. Generate SHA256SUMS.txt ----------------------------------------------------------------------
-$sumLines = foreach ($file in $artifacts) {
-	$hash = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
-	$leaf = Split-Path -Path $file -Leaf
-	"$hash  $leaf"
+$sha256 = [System.Security.Cryptography.SHA256]::Create()
+try {
+	$sumLines = foreach ($file in $artifacts) {
+		$stream = [System.IO.File]::OpenRead($file)
+		try {
+			$hashBytes = $sha256.ComputeHash($stream)
+		} finally {
+			$stream.Dispose()
+		}
+		$hash = ([System.BitConverter]::ToString($hashBytes) -replace "-", "").ToLowerInvariant()
+		$leaf = [System.IO.Path]::GetFileName($file)
+		"$hash  $leaf"
+	}
+} finally {
+	$sha256.Dispose()
 }
 $sumsPath = Join-Path $outDir "SHA256SUMS.txt"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
