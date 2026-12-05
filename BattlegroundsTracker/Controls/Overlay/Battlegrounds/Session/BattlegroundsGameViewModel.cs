@@ -121,7 +121,7 @@ public class BattlegroundsGameViewModel : ViewModel
 	public string HeroName { get; }
 	public int Placement { get; }
 	[LocalizedProp]
-	public string PlacementText => LocUtil.GetPlacement(Placement);
+	public string PlacementText => $"第{Placement}";
 	public int MMRDelta { get; }
 	public string MMRDeltaText { get; }
 	public CardAssetViewModel CardImage { get; }

@@ -122,45 +122,26 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 
 		public static string? GetLocalizedRace(Race race) => race switch
 		{
-			Race.DEMON => LocUtil.Get("Race_Demon", useCardLanguage: true),
-			Race.MECHANICAL => LocUtil.Get("Race_Mechanical", useCardLanguage: true),
-			Race.BEAST => LocUtil.Get("Race_Beast", useCardLanguage: true),
-			Race.DRAGON => LocUtil.Get("Race_Dragon", useCardLanguage: true),
-			Race.MURLOC => LocUtil.Get("Race_Murloc", useCardLanguage: true),
-			Race.PIRATE => LocUtil.Get("Race_Pirate", useCardLanguage: true),
-			Race.ELEMENTAL => LocUtil.Get("Race_Elemental", useCardLanguage: true),
-			Race.QUILBOAR => LocUtil.Get("Race_Quilboar", useCardLanguage: true),
-			Race.NAGA => LocUtil.Get("Race_Naga", useCardLanguage: true),
-			Race.UNDEAD => LocUtil.Get("Race_Undead", useCardLanguage: true),
-			Race.TOTEM => LocUtil.Get("Race_Totem", useCardLanguage: true),
-			Race.ABERRATION => LocUtil.Get("Race_Aberration", useCardLanguage: true),
-			Race.ALL => LocUtil.Get("Race_All", useCardLanguage: true),
-			Race.INVALID => LocUtil.Get("Race_NoType", useCardLanguage: true),
-			(Race)(-1) => LocUtil.Get("GameTag_BGSpell", useCardLanguage: true),
-			(Race)(-2) => LocUtil.Get("GameTag_BGBuddy", useCardLanguage: true),
+			Race.DEMON => "恶魔",
+			Race.MECHANICAL => "机械",
+			Race.BEAST => "野兽",
+			Race.DRAGON => "龙",
+			Race.MURLOC => "鱼人",
+			Race.PIRATE => "海盗",
+			Race.ELEMENTAL => "元素",
+			Race.QUILBOAR => "野猪人",
+			Race.NAGA => "纳迦",
+			Race.UNDEAD => "亡灵",
+			Race.TOTEM => "图腾",
+			Race.ABERRATION => "畸变怪",
+			Race.ALL => "全部",
+			Race.INVALID => "中立",
+			(Race)(-1) => "酒馆法术",
+			(Race)(-2) => "伙伴",
 			_ => RaceConverter(race),
 		};
 
-		public static string? GetUppercaseLocalizedRace(Race race) => race switch
-		{
-			Race.DEMON => LocUtil.Get("Race_Demon_Uppercase", useCardLanguage: true),
-			Race.MECHANICAL => LocUtil.Get("Race_Mechanical_Uppercase", useCardLanguage: true),
-			Race.BEAST => LocUtil.Get("Race_Beast_Uppercase", useCardLanguage: true),
-			Race.DRAGON => LocUtil.Get("Race_Dragon_Uppercase", useCardLanguage: true),
-			Race.MURLOC => LocUtil.Get("Race_Murloc_Uppercase", useCardLanguage: true),
-			Race.PIRATE => LocUtil.Get("Race_Pirate_Uppercase", useCardLanguage: true),
-			Race.ELEMENTAL => LocUtil.Get("Race_Elemental_Uppercase", useCardLanguage: true),
-			Race.QUILBOAR => LocUtil.Get("Race_Quilboar_Uppercase", useCardLanguage: true),
-			Race.NAGA => LocUtil.Get("Race_Naga_Uppercase", useCardLanguage: true),
-			Race.UNDEAD => LocUtil.Get("Race_Undead_Uppercase", useCardLanguage: true),
-			Race.TOTEM => LocUtil.Get("Race_Totem_Uppercase", useCardLanguage: true),
-			Race.ABERRATION => LocUtil.Get("Race_Aberration_Uppercase", useCardLanguage: true),
-			Race.ALL => LocUtil.Get("Race_All_Uppercase", useCardLanguage: true),
-			Race.INVALID => LocUtil.Get("Race_NoType_Uppercase", useCardLanguage: true),
-			(Race)(-1) => LocUtil.Get("GameTag_BGSpell_Uppercase", useCardLanguage: true),
-			(Race)(-2) => LocUtil.Get("GameTag_BGBuddy_Uppercase", useCardLanguage: true),
-			_ => RaceConverter(race),
-		};
+		public static string? GetUppercaseLocalizedRace(Race race) => GetLocalizedRace(race);
 
 		public static string? GetLocalizedSpellSchool(SpellSchool spellSchool) => spellSchool switch
 		{

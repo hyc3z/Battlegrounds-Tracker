@@ -55,7 +55,7 @@
                 Text="{Binding TribeName, RelativeSource={RelativeSource AncestorType=local:BattlegroundsTribe}}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                FontSize="10"
+                FontSize="11"
                 MaxWidth="38"
                 Height="16"
             />

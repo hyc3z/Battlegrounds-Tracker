@@ -18,9 +18,9 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Session;
 
 public class BattlegroundsBuffItemViewModel : ViewModel
 {
-	internal static readonly SolidColorBrush PositiveStatBrush = CreateFrozenBrush(0x6D, 0xEB, 0x6C);
+	internal static readonly SolidColorBrush PositiveStatBrush = CreateFrozenBrush(0x8B, 0xD2, 0x86);
 	internal static readonly SolidColorBrush ResourceGoldBrush = CreateFrozenBrush(0xFF, 0xD9, 0x66);
-	internal static readonly SolidColorBrush NegativeStatBrush = CreateFrozenBrush(0xFF, 0x6E, 0x6E);
+	internal static readonly SolidColorBrush NegativeStatBrush = CreateFrozenBrush(0xEC, 0x69, 0x69);
 
 	private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
 	{
@@ -133,9 +133,9 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 
 	public ObservableCollection<BattlegroundsBuffItemViewModel> Buffs { get; } = new();
 
-	public string HeaderLabel => IsChineseLocale() ? "全局属性" : "Global Buffs";
+	public string HeaderLabel => "全局属性";
 
-	public string EmptyLabel => IsChineseLocale() ? "暂无全局加成" : "No active buffs";
+	public string EmptyLabel => "暂无全局加成";
 
 	public Visibility EmptyVisibility => Buffs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -222,7 +222,7 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 			return;
 		}
 
-		var desired = BuildSnapshots(game, IsChineseLocale());
+		var desired = BuildSnapshots(game, isZh: true);
 		ApplySnapshots(desired);
 	}
 
@@ -328,7 +328,7 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 		if(beetleAtk != 0 || beetleHp != 0)
 		{
 			var beetleName = GetCardName(NonCollectible.Neutral.BoonofBeetles_BeetleToken1, isZh ? "甲虫" : "Beetle");
-			var text = $"{FormatSignedStats(beetleAtk, beetleHp)} ({2 + beetleAtk}/{2 + beetleHp})";
+			var text = $"{2 + beetleAtk}/{2 + beetleHp}";
 			result.Add(new BuffSnapshot("beetle", beetleName, text, SelectStatBrush(beetleAtk, beetleHp), NonCollectible.Neutral.BoonofBeetles_BeetleToken1));
 		}
 
@@ -562,16 +562,6 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 	{
 		var name = Database.GetCardFromId(cardId)?.LocalizedName;
 		return !string.IsNullOrWhiteSpace(name) ? name! : fallback;
-	}
-
-	private static bool IsChineseLocale()
-	{
-		var cardLang = Helper.GetCardLanguage();
-		if(!string.IsNullOrEmpty(cardLang) && cardLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-			return true;
-
-		var uiLang = Config.Instance.Localization.ToString();
-		return uiLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private readonly struct BuffSnapshot

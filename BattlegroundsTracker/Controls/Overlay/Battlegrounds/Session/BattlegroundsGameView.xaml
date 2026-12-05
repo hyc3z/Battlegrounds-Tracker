@@ -57,19 +57,19 @@
                         Margin="8,0,0,0"
                         VerticalAlignment="Center"
                     />
-                    <Canvas Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Height="18" Width="22">
+                    <Canvas Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Height="18" Width="28">
                         <TextBlock
                             Text="{Binding PlacementText}"
-                            d:Text="1st"
+                            d:Text="第1"
                             FontSize="13"
                             FontWeight="Bold"
                             Foreground="{Binding PlacementTextBrush}"
                             d:Foreground="#6DEB6C"
                             TextAlignment="Center"
-                            Width="23"
+                            Width="28"
                         />
                         <Image
-                            Canvas.Left="-8"
+                            Canvas.Left="-6"
                             Canvas.Top="-7"
                             Height="16"
                             Width="16"
@@ -115,7 +115,7 @@
                         Width="{Binding ElementName=FinalBoardContainer, Path=ActualWidth}"
                     >
                         <Label
-                            Content="{lex:Loc Battlegrounds_Session_Game_Tooltip_Final_Board}"
+                            Content="最终阵容"
                             Foreground="#FFFFFF"
                             Opacity=".55"
                             FontSize="18"
@@ -136,7 +136,7 @@
                             </Style>
                         </StackPanel.Resources>
                         <Label
-                            Content="{lex:Loc Battlegrounds_Session_Game_Tooltip_Final_Board_Empty}"
+                            Content="未记录到最终阵容"
                             Foreground="#FFFFFF"
                             Opacity=".55"
                             FontSize="18"

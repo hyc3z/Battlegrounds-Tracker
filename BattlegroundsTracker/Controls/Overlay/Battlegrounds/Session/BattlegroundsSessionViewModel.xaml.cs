@@ -504,9 +504,9 @@ public class BattlegroundsSessionViewModel : ViewModel
 	public string AvailableMinionTypesHeaderLabel =>
 		(_availableMinionTypesSectionVisibility == Visibility.Visible, _bannedMinionTypesSectionVisibility == Visibility.Visible) switch
 		{
-			(true, false) => LocUtil.Get("Battlegrounds_Session_Header_Label_Minions_Available"),
-			(false, true) => LocUtil.Get("Battlegrounds_Session_Header_Label_Minions_Banned"),
-			_ => LocUtil.Get("Battlegrounds_Session_Header_Label_Minions_MinionTypes"),
+			(true, false) => "可用种族",
+			(false, true) => "禁用种族",
+			_ => "本局种族",
 		};
 
 	public Visibility MinionTypesSectionVisibility =>
