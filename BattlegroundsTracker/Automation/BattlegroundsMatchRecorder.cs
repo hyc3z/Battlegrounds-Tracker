@@ -31,6 +31,8 @@ namespace Hearthstone_Deck_Tracker.Automation
 		public int Armor { get; set; }
 		public string ShoppingSnapshot { get; set; } = "";
 		public string CombatSnapshot { get; set; } = "";
+		public DecisionSnapshot? ShoppingState { get; set; }
+		public DecisionSnapshot? CombatState { get; set; }
 		public string BobsBuddySummary { get; set; } = "";
 		public List<string> Actions { get; set; } = new();
 		public List<string> AiAdvices { get; set; } = new();
@@ -155,18 +157,33 @@ namespace Hearthstone_Deck_Tracker.Automation
 				tr.Tier = hero?.GetTag(GameTag.PLAYER_TECH_LEVEL) ?? tr.Tier;
 				tr.Health = hero?.Health ?? tr.Health;
 				tr.Armor = hero?.GetTag(GameTag.ARMOR) ?? tr.Armor;
-				var pe = game.PlayerEntity;
-				if(pe != null)
-					tr.AvailableGold = Math.Max(0, pe.GetTag(GameTag.RESOURCES) - pe.GetTag(GameTag.RESOURCES_USED) + pe.GetTag(GameTag.TEMP_RESOURCES));
+				tr.AvailableGold = DecisionSnapshotCapture.GetAvailableGold(game.PlayerEntity) ?? tr.AvailableGold;
 				_shotCounterInTurn = 0;
+				_turnCaptureCts = new CancellationTokenSource();
 				FlushLocked();
 			}
+		}
 
-			var cts = new CancellationTokenSource();
+		internal static void RecordShoppingSnapshot(GameV2 game, DecisionSnapshot snapshot)
+		{
+			if(!Config.Instance.BgsSaveMatchReviews || snapshot.IsCombat)
+				return;
+			CancellationToken ct;
 			lock(Sync)
-				_turnCaptureCts = cts;
-
-			_ = CaptureShoppingTurnSequenceAsync(game, turn, cts.Token);
+			{
+				if(_currentMatch == null || _currentMatch.EndedAt != null || _turnCaptureCts == null)
+					return;
+				ct = _turnCaptureCts.Token;
+				var tr = GetOrCreateTurnLocked(snapshot.Turn);
+				tr.ShoppingState = snapshot;
+				tr.ShoppingSnapshot = BattlegroundsStateSerializer.BuildPromptContext(snapshot);
+				tr.Tier = snapshot.Tier ?? tr.Tier;
+				tr.Health = snapshot.Hero?.Health ?? tr.Health;
+				tr.Armor = snapshot.Armor ?? tr.Armor;
+				tr.AvailableGold = snapshot.Gold ?? tr.AvailableGold;
+				FlushLocked();
+			}
+			_ = CaptureShoppingTurnSequenceAsync(game, snapshot.Turn, ct);
 		}
 
 		internal static void OnCombatStart(GameV2 game, int turn)
@@ -177,14 +194,15 @@ namespace Hearthstone_Deck_Tracker.Automation
 			CancelTurnCaptures();
 			EnsureMatchSession(game);
 
-			var snapshot = BattlegroundsStateSerializer.BuildPromptContext(game);
+			var snapshot = DecisionSnapshotCapture.Capture(game);
 			lock(Sync)
 			{
 				if(_currentMatch == null)
 					return;
 				UpdateMetadataFromGameLocked(game);
 				var tr = GetOrCreateTurnLocked(turn);
-				tr.CombatSnapshot = snapshot;
+				tr.CombatState = snapshot;
+				tr.CombatSnapshot = BattlegroundsStateSerializer.BuildPromptContext(snapshot);
 				FlushLocked();
 			}
 
@@ -303,24 +321,10 @@ namespace Hearthstone_Deck_Tracker.Automation
 		{
 			try
 			{
-				// 1) Initial shopping screenshot + state snapshot after turn transition finishes
-				await Task.Delay(1500, ct);
-				if(game.IsBattlegroundsCombatPhase || game.GetTurnNumber() != turn)
-					return;
-
-				var shoppingSnapshot = BattlegroundsStateSerializer.BuildPromptContext(game);
-				lock(Sync)
-				{
-					if(_currentMatch != null)
-					{
-						var tr = GetOrCreateTurnLocked(turn);
-						tr.ShoppingSnapshot = shoppingSnapshot;
-						FlushLocked();
-					}
-				}
+				ct.ThrowIfCancellationRequested();
 				await CaptureNowAsync(turn, "shop_start", $"T{turn} 购物开始");
 
-				// 2) Additional periodic screenshots during the same shopping turn for richer replay
+				// Additional periodic screenshots during the same shopping turn for richer replay
 				var intervalSec = Math.Max(10, Config.Instance.BgsMatchReviewScreenshotIntervalSec);
 				for(var shot = 1; shot <= 2; shot++)
 				{
@@ -450,9 +454,10 @@ namespace Hearthstone_Deck_Tracker.Automation
 			if(!string.IsNullOrWhiteSpace(heroName) && heroName != "BaconPHhero")
 				_currentMatch.HeroName = heroName!;
 
-			if(_currentMatch.AvailableRaces.Count == 0 && game.CurrentGameStats != null)
+			if(_currentMatch.AvailableRaces.Count == 0 && game.CurrentGameStats != null
+				&& BattlegroundsUtils.GetAvailableRaces(game.CurrentGameStats.GameId) is { } races)
 			{
-				_currentMatch.AvailableRaces = BattlegroundsUtils.GetAvailableRaces(game.CurrentGameStats.GameId)
+				_currentMatch.AvailableRaces = races
 					.Where(r => r != Race.INVALID && r != Race.ALL)
 					.Select(r => r.ToString())
 					.Distinct()

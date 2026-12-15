@@ -85,6 +85,7 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 		public int HandCount => Hand.Count();
 		public int DeckCount => Deck.Count();
 		public List<int> OfferedEntityIds { get; set; } = new();
+		internal int? OfferedChoiceId { get; set; }
 		public IEnumerable<Entity> OfferedEntities => PlayerEntities.Where(x => OfferedEntityIds.Contains(x.Id));
 
 		public IEnumerable<Entity> PlayerEntities => _game.Entities.Values.Where(x => !x.Info.HasOutstandingTagChanges && x.IsControlledBy(Id));
@@ -515,6 +516,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 
 		public void Reset()
 		{
+			OfferedChoiceId = null;
+			OfferedEntityIds.Clear();
 			Name = "";
 			OriginalClass = "";
 			CurrentClass = "";

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <Platform>x64</Platform>
+    <PlatformTarget>x64</PlatformTarget>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BattlegroundsTracker\BattlegroundsTracker.csproj" AdditionalProperties="Platform=x64" />
+    <Reference Include="HearthDb" HintPath="..\..\lib\HearthDb.dll" />
+    <Reference Include="HearthMirror" HintPath="..\..\lib\HearthMirror.dll" />
+  </ItemGroup>
+</Project>

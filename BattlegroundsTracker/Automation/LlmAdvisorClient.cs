@@ -36,6 +36,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 		private const string SystemPrompt =
 			"你是一位《炉石传说》酒馆战棋万分高分段教练，正在实时观战并给玩家提供简明、可执行的决策建议。\n" +
 			"严格基于用户提供的当前场面、手牌、商店、金币、回合数和近期操作记录进行分析，不要编造不存在的卡牌或费用。\n" +
+			"有待选项时先比较本次选项。时光标记与普通铸币分别计算，生命购买单独说明。未知费用不能按免费或固定价格计算，商店加载中不建议购买。\n" +
 			"请用简洁中文按以下三段输出（总字数控制在 220 字以内，方便对局中快速扫读）：\n" +
 			"【操作点评】1~2 句点评玩家近期操作和当前阵容方向（无近期操作则简评当前局势）。\n" +
 			"【推荐操作】按先后顺序列出 2~4 步具体动作（精确到牌名、是否升本/刷新/冻结、关键站位调整）。\n" +
@@ -145,7 +146,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 				if(string.IsNullOrEmpty(content))
 				{
 					Hearthstone_Deck_Tracker.Utility.Logging.Log.Warn(
-						$"[Automation/LLM] Empty content (finish_reason={finishReason}, reasoningLen={reasoning?.Length ?? 0}): {body.Substring(0, Math.Min(400, body.Length))}");
+						$"[Automation/LLM] Empty content (finish_reason={finishReason}, reasoningLen={reasoning?.Length ?? 0})");
 					if(!string.IsNullOrEmpty(reasoning))
 						return new LlmAdviceResponse(true, reasoning!, sw.ElapsedMilliseconds);
 					return new LlmAdviceResponse(false, $"模型返回内容为空（finish_reason={finishReason}）。", sw.ElapsedMilliseconds);

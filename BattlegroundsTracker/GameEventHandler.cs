@@ -1558,6 +1558,7 @@ namespace Hearthstone_Deck_Tracker
 				}
 			}
 
+			_game.Player.OfferedChoiceId = choice.Id;
 			_game.Player.OfferedEntityIds = choice.OfferedEntityIds.ToList();
 		}
 
@@ -1725,7 +1726,11 @@ namespace Hearthstone_Deck_Tracker
 					break;
 			}
 
-			_game.Player.OfferedEntityIds.Clear();
+			if(_game.Player.OfferedChoiceId == choice.Id)
+			{
+				_game.Player.OfferedChoiceId = null;
+				_game.Player.OfferedEntityIds.Clear();
+			}
 		}
 
 		// Sphere of Sapience offers the top card of the deck, or "A New Fate" to put it on the

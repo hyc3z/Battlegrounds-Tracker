@@ -29,12 +29,9 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 		{
 			if(!game.Entities.ContainsKey(id))
 				game.Entities.Add(id, new Entity(id));
-			var prevValue = game.Entities[id].GetTag(tag);
-			if(value == prevValue)
-				return;
-
 			var entity = game.Entities[id];
-			entity.SetTag(tag, value);
+			if(!UpdateTag(entity, tag, value, out var prevValue))
+				return;
 
 			if(isCreationTag)
 			{
@@ -49,6 +46,17 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				_tagChangeActions.FindAction(tag, game, gameState, id, value, prevValue)?.Invoke();
 		}
 		
+
+		internal static bool UpdateTag(Entity entity, GameTag tag, int value, out int prevValue)
+		{
+			var known = entity.Tags.TryGetValue(tag, out prevValue);
+			// Preserve explicitly logged free actions and empty balances without a spurious event.
+			if(value != prevValue || (!known && tag is GameTag.COST or GameTag.BACON_OVERRIDE_BG_COST
+				or GameTag.RESOURCES or GameTag.BACON_ALT_TAVERN_COIN or GameTag.BACON_ALT_TAVERN_COIN_USED
+				or GameTag.BACON_FREE_REFRESH_COUNT or GameTag.BACON_PLAYER_EXTRA_GOLD_NEXT_TURN))
+				entity.SetTag(tag, value);
+			return value != prevValue;
+		}
 
 		public void InvokeQueuedActions(IGame game)
 		{

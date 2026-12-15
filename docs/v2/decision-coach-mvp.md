@@ -1,8 +1,23 @@
 # 决策快照和回合建议的首版实现与验收
 
-[返回 2.0 开发方案](README.md) · 基于 `v2.0.0-alpha.10` · 以下类型、字段和行为均为拟议设计
+[返回 2.0 开发方案](README.md) · 设计基线为 `v2.0.0-alpha.10`。下文区分当前实现与后续验收目标。
 
-**完成标准**。单人战棋玩家打开普通商店、时空扭曲酒馆或一次发现时，教练只比较眼前可选的方案。买牌、刷新、完成发现或进入战斗后，旧建议立即失效。开启复盘时，玩家可以回看某次建议所依据的局面和自己的实际选择。测试不依赖真实账户、模型密钥、Tier7 或 TavernGym。
+## 当前进度
+
+任务 1 已实现并通过离线样例。招募开始后，自动教练和复盘共用一次[局面采集](../../BattlegroundsTracker/Automation/DecisionSnapshotCapture.cs)。手动提问重新采集当时的局面。开启复盘时，`match.json` 每回合新增 `ShoppingState` 和 `CombatState`，并保留原来的中文文字快照。实际字段见[快照定义](../../BattlegroundsTracker/Automation/DecisionSnapshot.cs)，商店类型和标记余额位于 `Shop` 下，客户端版本通过 `HearthstoneBuild` 记录。
+
+当前能区分商店与普通选择，费用缺失时显示未知。时光标记余额需要日志中同时存在总量和已用量，特殊价格要求匹配当前实体。特殊折扣及真实对局下的标记含义仍需实测。下方的逐次修订、候选排序、同回合变更后立即撤下建议和 `decisions.jsonl` 属于后续任务。
+
+在 Windows 仓库根目录运行[离线检查](../../tests/DecisionSnapshots/Program.cs)。第一条命令构建主程序，第二条命令使用已有 Release 输出，避免重复构建 WPF 工程。
+
+```powershell
+.\build.ps1 -Configuration Release
+dotnet run --project tests/DecisionSnapshots -c Release -p:BuildProjectReferences=false
+```
+
+检查覆盖铸币与标记、零价与未知价格、商店空槽、待选项优先级、快照隔离、战斗阶段隐藏商店及 JSON 往返。它们只验证任务 1 的数据与摘要，下方 12 项为整个首版的验收目标。
+
+**首版完成标准**。单人战棋玩家打开普通商店、时空扭曲酒馆或一次发现时，教练只比较眼前可选的方案。买牌、刷新、完成发现或进入战斗后，旧建议立即失效。开启复盘时，玩家可以回看某次建议所依据的局面和自己的实际选择。测试不依赖真实账户、模型密钥、Tier7 或 TavernGym。
 
 ## 任务清单
 

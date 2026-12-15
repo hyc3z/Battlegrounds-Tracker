@@ -10,6 +10,7 @@ namespace HearthWatcher
 
 		private readonly IChoicesProvider _provider;
 		private EventArgs.ChoicesWatcher? _prev;
+		public bool IsShopChoiceVisible => _prev?.CurrentChoice is { IsVisible: true, IsShopChoice: true };
 
 		public ChoicesWatcher(IChoicesProvider choicesProvider, int delay = 16) : base(delay)
 		{
