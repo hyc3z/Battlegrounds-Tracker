@@ -1,6 +1,6 @@
 # Battlegrounds Tracker
 
-**English** | [中文](#中文)
+**English** | [中文](#中文) | [2.0 AI 教练开发文档](docs/v2/README.md)
 
 A Battlegrounds-only fork of [Hearthstone Deck Tracker](https://github.com/HearthSim/Hearthstone-Deck-Tracker).
 It keeps the Battlegrounds overlays and Bob's Buddy combat simulator, and removes the deck tracker,
@@ -179,6 +179,8 @@ Battlegrounds Tracker（酒馆战棋助手）是一个只保留《炉石传说�
 它读取炉石日志和 HearthMirror 游戏状态，在对局中显示酒馆战棋相关的信息。本项目从
 [hyc3z/Hearthstone-Deck-Tracker-auto](https://github.com/hyc3z/Hearthstone-Deck-Tracker-auto) 的
 `battlegrounds-only` 分支独立拆分而来，无需安装原版 HDT，两者可以同时运行、互不干扰。
+
+2.0 开发计划见 [AI 教练与对局推演](docs/v2/README.md)。准备实现首版功能时，请先阅读[决策快照、建议校验与验收用例](docs/v2/decision-coach-mvp.md)。
 
 ### 截图
 
