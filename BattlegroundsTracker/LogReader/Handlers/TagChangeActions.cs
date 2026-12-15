@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using HearthDb.Enums;
+using Hearthstone_Deck_Tracker.Automation;
 using Hearthstone_Deck_Tracker.BobsBuddy;
 using Hearthstone_Deck_Tracker.Enums;
 using Hearthstone_Deck_Tracker.Hearthstone;
@@ -241,31 +242,43 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 			}
 		}
 
+		// Both setup tags can toggle during the same shopping TURN. Ignore that pair
+		// before changing the phase, hiding the shop, or starting a simulation.
+		private static bool IsCombatInShoppingTurn(IGame game)
+			=> game.IsBattlegroundsSoloMatch && (game.GameEntity?.GetTag(GameTag.TURN) ?? 0) <= game.GameEntityTurnAtShoppingStart;
+
+		private static void StartBattlegroundsCombat(IGame game, int turn)
+		{
+			var simulationEnabled = false;
+			try
+			{
+				if(game.CurrentGameStats != null)
+					simulationEnabled = BobsBuddyInvoker.GetInstance(game.CurrentGameStats.GameId, turn).TryStartCombat();
+			}
+			catch(Exception ex)
+			{
+				Log.Error(ex);
+			}
+			if(game is GameV2 liveGame)
+				BattlegroundsAutomationController.OnCombatStart(liveGame, turn, simulationEnabled);
+		}
+
 		private void OnBattlegroundsSetupChange(int value, int prevValue, IGame game, IHsGameState gameState)
 		{
-			if(prevValue == 1 && value == 0)
+			if(prevValue != 1 || value != 0)
+				return;
+			if(IsCombatInShoppingTurn(game))
 			{
-				game.IsBattlegroundsCombatPhase = true;
-				Core.Overlay.BgsMinionPinningShop.Visibility = Visibility.Collapsed;
-				if(game.IsBattlegroundsSoloMatch && game.CurrentGameStats != null)
-				{
-					// A "real" combat should always start on the GameEntity TURN after a shopping phase (GameEntity
-					// TURN should appear as ODD for shopping phases and EVEN for combat).
-					var gameEntityTurn = game.GameEntity?.GetTag(GameTag.TURN) ?? 0;
-					// In order to prevent false positive BobsBuddy terminals from being reported, skip rare cases
-					// where we've observed an extra combat appearing at the end of a shopping phase, while still
-					// in the same shopping phase turn.
-					if(gameEntityTurn <= game.GameEntityTurnAtShoppingStart)
-					{
-						Log.Warn($"Not starting Bob's Buddy: combat opened on GameEntity TURN {gameEntityTurn}, which is a shopping phase TURN {game.GameEntityTurnAtShoppingStart}.");
-						Influx.OnBobsBuddyCombatInShoppingTurn(gameState.GetTurnNumber(), gameEntityTurn, game.GameEntityTurnAtShoppingStart);
-						return;
-					}
-
-					BobsBuddyInvoker.GetInstance(game.CurrentGameStats.GameId, gameState.GetTurnNumber())?
-						.StartCombat();
-				}
+				var gameEntityTurn = game.GameEntity?.GetTag(GameTag.TURN) ?? 0;
+				Log.Warn($"Not starting Bob's Buddy: combat opened on GameEntity TURN {gameEntityTurn}, which is a shopping phase TURN {game.GameEntityTurnAtShoppingStart}.");
+				Influx.OnBobsBuddyCombatInShoppingTurn(gameState.GetTurnNumber(), gameEntityTurn, game.GameEntityTurnAtShoppingStart);
+				return;
 			}
+
+			game.IsBattlegroundsCombatPhase = true;
+			Core.Overlay.BgsMinionPinningShop.Visibility = Visibility.Collapsed;
+			if(game.IsBattlegroundsSoloMatch)
+				StartBattlegroundsCombat(game, gameState.GetTurnNumber());
 		}
 
 		private void OnBattlegroundsCombatSetupChange(int value, int prevValue, IGame game)
@@ -273,8 +286,9 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 			if(prevValue == 0 && value == 1)
 				game.DuosResetHeroTracking();
 
-			if(prevValue == 1 && value == 0)
+			if(prevValue == 1 && value == 0 && !IsCombatInShoppingTurn(game))
 			{
+				var enteringCombat = !game.IsBattlegroundsCombatPhase;
 				game.IsBattlegroundsCombatPhase = true;
 				Core.Overlay.BgsMinionPinningShop.Visibility = Visibility.Collapsed;
 				if(!game.IsBattlegroundsDuosMatch || game.DuosWasOpponentHeroModified)
@@ -282,11 +296,10 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 					game.SnapshotBattlegroundsBoardState();
 				}
 
-				if(game.IsBattlegroundsDuosMatch && game.CurrentGameStats != null)
-				{
-					BobsBuddyInvoker.GetInstance(game.CurrentGameStats.GameId, game.GetTurnNumber())?
-						.StartCombat();
-				}
+				if(game.IsBattlegroundsDuosMatch)
+					StartBattlegroundsCombat(game, game.GetTurnNumber());
+				else if(enteringCombat && game is GameV2 liveGame)
+					BattlegroundsAutomationController.OnDecisionStateChanged(liveGame);
 			}
 		}
 

@@ -19,6 +19,7 @@ public class SpecialShopChoicesStateWatcher : PollingWatcher
 	}
 
 	public event SpecialShopChoicesStateEventHandler? Change;
+	public event Action? OffersChanged;
 
 	protected override Task<bool> TickAsync()
 	{
@@ -30,8 +31,14 @@ public class SpecialShopChoicesStateWatcher : PollingWatcher
 		);
 		if(_prev == null || !curr.Equals(_prev))
 		{
+			var offersChanged = !curr.HasSameOffers(_prev);
 			_prev = curr;
-			Dispatch(() => Change?.Invoke(this, curr));
+			Dispatch(() =>
+			{
+				Change?.Invoke(this, curr);
+				if(offersChanged)
+					OffersChanged?.Invoke();
+			});
 		}
 		return Task.FromResult(false);
 	}

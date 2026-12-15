@@ -27,5 +27,10 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Automation
 		{
 			LogScrollViewer?.ScrollToEnd();
 		}
+
+		private void OnAdviceUpdated(object sender, RoutedEventArgs e)
+		{
+			AdviceScrollViewer?.ScrollToTop();
+		}
 	}
 }

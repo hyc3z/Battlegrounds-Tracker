@@ -5,7 +5,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using HearthDb.Enums;
-using Hearthstone_Deck_Tracker.Automation;
 using Hearthstone_Deck_Tracker.Controls.Overlay;
 using Hearthstone_Deck_Tracker.Hearthstone;
 using Hearthstone_Deck_Tracker.Utility;
@@ -119,11 +118,11 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 		internal static void ClearLastCombat() => _lastCombat = null;
 
-		internal static string? GetLastCombatSummary()
+		internal static string? GetLastCombatSummary(Guid? expectedGame, int expectedTurn)
 		{
 			var last = _lastCombat;
 			var input = last?._input;
-			if(last == null || input == null)
+			if(last == null || input == null || !expectedGame.HasValue || last._instanceKey != $"{expectedGame}_{expectedTurn}")
 				return null;
 
 			var oppMinions = input.Opponent.Side.Select(m =>
@@ -250,7 +249,15 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			_requiredUpdateCheckForced = true;
 		}
 
-		public async void StartCombat()
+		public bool TryStartCombat()
+		{
+			if(!ShouldRun())
+				return false;
+			StartCombat();
+			return true;
+		}
+
+		private async void StartCombat()
 		{
 			// A duos teammate pass re-enters StartCombat after the primary snapshot. Clearing here would drop
 			// the opponent's own hand entities, which UpdateCardOpponentHand still rebuilds its hand from.
@@ -263,8 +270,6 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 			try
 			{
-				if(!ShouldRun())
-					return;
 				DebugLog(_instanceKey);
 				if(_game.IsBattlegroundsDuosMatch)
 				{
@@ -288,7 +293,6 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 
 				State = BobsBuddyState.Combat;
-				BattlegroundsAutomationController.OnCombatStart(_game, _turn);
 				BobsBuddyDisplay.RefreshRerunVisibility();
 				DebugLog($"{_instanceKey} Waiting for state changes...");
 				await Task.Delay(StateChangeDelay);

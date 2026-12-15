@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Documents;
+using Hearthstone_Deck_Tracker.Automation;
 using Hearthstone_Deck_Tracker.Controls.Error;
 using Hearthstone_Deck_Tracker.Hearthstone;
 using Hearthstone_Deck_Tracker.LogReader.Handlers;
@@ -124,6 +125,7 @@ namespace Hearthstone_Deck_Tracker.LogReader
 		{
 			if(_game == null || _gameState == null)
 				return;
+			var processedPower = false;
 			foreach(var line in lines)
 			{
 				if(_stop)
@@ -146,6 +148,7 @@ namespace Hearthstone_Deck_Tracker.LogReader
 						OnAchievementsLogLine.Execute(line.Line);
 						break;
 					case "Power":
+						processedPower = true;
 						if(line.LineContent.StartsWith("GameState."))
 						{
 							_game.PowerLog.Add(line.Line);
@@ -193,6 +196,10 @@ namespace Hearthstone_Deck_Tracker.LogReader
 						break;
 				}
 			}
+			// A single purchase can update the shop, hand and balance in different lines.
+			// Recheck once per non-empty batch, including price-only and resource-only changes.
+			if(processedPower && !_stop)
+				BattlegroundsAutomationController.OnDecisionStateChanged(_game);
 			Helper.UpdateEverything(_game);
 		}
 	}

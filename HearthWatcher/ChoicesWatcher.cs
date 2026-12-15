@@ -18,14 +18,21 @@ namespace HearthWatcher
 		}
 
 		public event ChoicesEventHandler? Change;
+		public event Action? ShopVisibilityChanged;
 
 		protected override Task<bool> TickAsync()
 		{
 			var curr = new EventArgs.ChoicesWatcher(_provider.CurrentChoice);
-			if(_prev == null || !curr.Equals(_prev))
+			var shopChanged = IsShopChoiceVisible != (curr.CurrentChoice is { IsVisible: true, IsShopChoice: true });
+			if(shopChanged || _prev == null || !curr.Equals(_prev))
 			{
 				_prev = curr;
-				Dispatch(() => Change?.Invoke(this, curr));
+				Dispatch(() =>
+				{
+					Change?.Invoke(this, curr);
+					if(shopChanged)
+						ShopVisibilityChanged?.Invoke();
+				});
 			}
 			return Task.FromResult(false);
 		}

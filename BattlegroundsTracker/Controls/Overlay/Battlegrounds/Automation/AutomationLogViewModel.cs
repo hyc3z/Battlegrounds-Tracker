@@ -71,6 +71,20 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Automation
 
 		public event Action? EntryAdded;
 
+		public string? CurrentAdvice
+		{
+			get => GetProp<string?>(null);
+			private set
+			{
+				if(CurrentAdvice == value)
+					return;
+				SetProp(value);
+				OnPropertyChanged(nameof(HasCurrentAdvice));
+			}
+		}
+
+		public bool HasCurrentAdvice => CurrentAdvice != null;
+
 		public string StatusText
 		{
 			get => GetProp("待机") ?? "待机";
@@ -116,13 +130,18 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Automation
 
 		public ICommand ToggleExpandCommand => new Command(() => IsExpanded = !IsExpanded);
 
-		public ICommand ClearCommand => new Command(() => RunOnUiThread(() => Entries.Clear()));
+		public ICommand ClearCommand => new Command(() => RunOnUiThread(ClearContents));
 
 		public ICommand StopCommand => new Command(() => BattlegroundsAutomationController.CancelActive("用户点击停止按钮"));
 
 		public ICommand AskAiCommand => new Command(() => _ = BattlegroundsAutomationController.RequestLlmAdviceAsync());
 
 		public ICommand ScreenshotCommand => new Command(() => _ = BattlegroundsAutomationController.CaptureManualScreenshotAsync());
+
+		public void SetCurrentAdvice(string? advice)
+		{
+			RunOnUiThread(() => CurrentAdvice = string.IsNullOrWhiteSpace(advice) ? null : advice);
+		}
 
 		public void SetStatus(string status, AutomationLogLevel level = AutomationLogLevel.Info, bool isBusy = false)
 		{
@@ -146,11 +165,23 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Automation
 			});
 		}
 
+		private void ClearContents()
+		{
+			if(HasCurrentAdvice)
+			{
+				BattlegroundsAutomationController.DismissAdvice();
+				if(!IsBusy)
+					SetStatus("待机");
+			}
+			CurrentAdvice = null;
+			Entries.Clear();
+		}
+
 		public void Reset()
 		{
 			RunOnUiThread(() =>
 			{
-				Entries.Clear();
+				ClearContents();
 				StatusText = "待机";
 				StatusLevel = AutomationLogLevel.Info;
 				IsBusy = false;

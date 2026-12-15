@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 using Entity = Hearthstone_Deck_Tracker.Hearthstone.Entities.Entity;
 using static Hearthstone_Deck_Tracker.Automation.BattlegroundsStateSerializer;
 
-internal static class Program
+internal static partial class Program
 {
 	[STAThread]
 	private static void Main()
@@ -18,7 +18,12 @@ internal static class Program
 		CheckRegularShop();
 		CheckTimewarp();
 		CheckSummary();
-		Console.WriteLine("Decision snapshot checks passed.");
+		CheckRevisions();
+		CheckDelayedReplies();
+		CheckTurnTransitions();
+		CheckReconnect();
+		CheckAdvicePanel();
+		Console.WriteLine("Decision snapshot and session checks passed.");
 	}
 
 	private static void Check(bool condition, string description)

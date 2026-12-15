@@ -4,9 +4,13 @@
 
 ## 当前进度
 
-任务 1 已实现并通过离线样例。招募开始后，自动教练和复盘共用一次[局面采集](../../BattlegroundsTracker/Automation/DecisionSnapshotCapture.cs)。手动提问重新采集当时的局面。开启复盘时，`match.json` 每回合新增 `ShoppingState` 和 `CombatState`，并保留原来的中文文字快照。实际字段见[快照定义](../../BattlegroundsTracker/Automation/DecisionSnapshot.cs)，商店类型和标记余额位于 `Shop` 下，客户端版本通过 `HearthstoneBuild` 记录。
+**任务 1 和 2 已实现并通过离线检查**。招募开始后，自动教练和复盘共用一次[局面采集](../../BattlegroundsTracker/Automation/DecisionSnapshotCapture.cs)。手动提问会重新核对当时的局面。开启复盘时，`match.json` 每回合新增 `ShoppingState` 和 `CombatState`，并保留原来的中文文字快照。实际字段见[快照定义](../../BattlegroundsTracker/Automation/DecisionSnapshot.cs)，商店类型和标记余额位于 `Shop` 下，客户端版本通过 `HearthstoneBuild` 记录。
 
-当前能区分商店与普通选择，费用缺失时显示未知。时光标记余额需要日志中同时存在总量和已用量，特殊价格要求匹配当前实体。特殊折扣及真实对局下的标记含义仍需实测。下方的逐次修订、候选排序、同回合变更后立即撤下建议和 `decisions.jsonl` 属于后续任务。
+[决策会话](../../BattlegroundsTracker/Automation/DecisionSession.cs)为同一对局中观察到的不同局面分配递增的 `Revision`。每批 Power 日志处理完毕、商店切换或选择变化时，控制器核对等待中的自动建议、发出的请求和正在展示的建议。买牌、刷新、换位及价格或资源改变会撤下旧建议。鼠标悬停、采集时间及模拟摘要更新不影响修订号。停止后立即重问会分配新请求，回复到达界面时再次核对，对局或局面已变化的回复不会展示或写入复盘。
+
+**使用方式**。单人对局中点击「AI建议」，或开启回合开始时自动分析。「当前建议」与历史日志分开显示。局面变化后可手动再问，系统不会因为每次买牌或刷新而额外调用模型。回合开始时会等待约 1.5 秒让商店加载，期间的主动操作可能取消本次自动建议。即使关闭战斗模拟器，进入战斗也会撤下招募建议。确认是同一对局的重连保留本地对局标识，重新采集后使用新修订号。
+
+**待验证与后续工作**。费用缺失时显示未知。时光标记余额需要日志中同时存在总量和已用量，特殊价格要求匹配当前实体。特殊折扣、标记含义、重连和阶段事件在真实客户端中的时序仍需实测。候选生成、模型排序和逐次决策文件 `decisions.jsonl` 属于后续任务。
 
 在 Windows 仓库根目录运行[离线检查](../../tests/DecisionSnapshots/Program.cs)。第一条命令构建主程序，第二条命令使用已有 Release 输出，避免重复构建 WPF 工程。
 
@@ -15,7 +19,7 @@
 dotnet run --project tests/DecisionSnapshots -c Release -p:BuildProjectReferences=false
 ```
 
-检查覆盖铸币与标记、零价与未知价格、商店空槽、待选项优先级、快照隔离、战斗阶段隐藏商店及 JSON 往返。它们只验证任务 1 的数据与摘要，下方 12 项为整个首版的验收目标。
+快照检查覆盖铸币与标记、零价与未知价格、商店空槽、待选项优先级、快照隔离、战斗阶段隐藏商店及 JSON 往返。[会话检查](../../tests/DecisionSnapshots/SessionChecks.cs)覆盖分批加载、悬停、价格变化、模拟回复乱序、连续发现、停止后重问、重复阶段、重连和面板清空。以下 12 项为整个首版的验收目标。
 
 **首版完成标准**。单人战棋玩家打开普通商店、时空扭曲酒馆或一次发现时，教练只比较眼前可选的方案。买牌、刷新、完成发现或进入战斗后，旧建议立即失效。开启复盘时，玩家可以回看某次建议所依据的局面和自己的实际选择。测试不依赖真实账户、模型密钥、Tier7 或 TavernGym。
 
@@ -40,9 +44,9 @@ dotnet run --project tests/DecisionSnapshots -c Release -p:BuildProjectReference
 | 特殊商店打开或关闭 | [特殊商店监听](../../HearthWatcher/SpecialShopChoicesStateWatcher.cs)、[现有棋盘读取](../../BattlegroundsTracker/Live/BoardStateWatcher.Battlegrounds.cs) | `IsActive` 为真时读取特殊商店的 `BoardCards`。空列表表示尚无可核对的候选，此时不回退到旧普通商店。关闭后等普通商店稳定再恢复 |
 | 发现、技能或其他选择 | [IHsChoice](../../BattlegroundsTracker/LogReader/Interfaces/IHsChoice.cs)、[HandlePlayerEntityChoices 和 HandlePlayerEntitiesChosen](../../BattlegroundsTracker/GameEventHandler.cs) | 按对局和 `choice.Id` 关联。立即复制 `OfferedEntityIds`，完成时保存 `ChosenEntityIds`。结合来源和牌型区分选择类型，不能把所有 `GENERAL` 都当作三选一 |
 | 资源和阵容变化 | [局面序列化](../../BattlegroundsTracker/Automation/BattlegroundsStateSerializer.cs)、[全局统计](../../BattlegroundsTracker/Controls/Overlay/Battlegrounds/Session/BattlegroundsGlobalStatsViewModel.cs) | 分开读取当回合可用铸币、免费刷新、下回合额外铸币、手牌和场上空位。技能耗用、升本费用和折扣变化也应使旧方案失效 |
-| 战斗、结束与重连 | [阶段标签处理](../../BattlegroundsTracker/LogReader/Handlers/TagChangeActions.cs)、[战斗模拟](../../BattlegroundsTracker/BobsBuddy/BobsBuddyInvoker.cs)、[对局事件](../../BattlegroundsTracker/GameEventHandler.cs) | 在确认有效的阶段变化后统一取消请求，保留现有伪战斗过滤。当前 `StartCombat` 会在 `ShouldRun()` 为假时提前退出，不能只依赖模拟器通知 |
+| 战斗、结束与重连 | [阶段标签处理](../../BattlegroundsTracker/LogReader/Handlers/TagChangeActions.cs)、[战斗模拟](../../BattlegroundsTracker/BobsBuddy/BobsBuddyInvoker.cs)、[对局事件](../../BattlegroundsTracker/GameEventHandler.cs) | 阶段标签先过滤伪战斗，再通知控制器。即使模拟器未运行也要清理建议，同一回合的重复阶段通知只处理一次 |
 
-若特殊商店内又出现一次选择，优先处理当前阻塞操作的选择。完成后重新采集下层商店，不能恢复旧候选。特殊商店的[变更比较](../../HearthWatcher/EventArgs/SpecialShopChoicesArgs.cs)包含鼠标悬停，且没有覆盖所有价格与资源变化。监听事件只用于触发核对，是否重算由实际决策字段决定。
+若特殊商店内又出现一次选择，优先处理当前阻塞操作的选择。完成后重新采集下层商店，不能恢复旧候选。特殊商店的[变更比较](../../HearthWatcher/EventArgs/SpecialShopChoicesArgs.cs)通过 `HasSameOffers` 排除纯悬停，价格与资源另从游戏日志核对。监听事件只用于触发核对，是否重算由实际决策字段决定。
 
 ## 数据契约
 

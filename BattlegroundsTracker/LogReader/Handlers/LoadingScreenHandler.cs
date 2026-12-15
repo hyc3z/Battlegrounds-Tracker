@@ -1,6 +1,7 @@
 #region
 
 using System;
+using Hearthstone_Deck_Tracker.Automation;
 using Hearthstone_Deck_Tracker.BobsBuddy;
 using Hearthstone_Deck_Tracker.Enums.Hearthstone;
 using Hearthstone_Deck_Tracker.Hearthstone;
@@ -49,6 +50,7 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				// The Chinese client module reads the game state through its own bridge.
 				if(Core.Game.IsChinaModuleActive)
 				{
+					BattlegroundsAutomationController.OnReconnect();
 					Core.Game.PowerLog.Clear();
 					Core.Game.Entities.Clear();
 					return;
@@ -63,7 +65,10 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				// a reconnect rather than a new game.
 				BobsBuddyInvoker.OnGameReconnect();
 				if(Core.Game.IsChinaModuleActive)
+				{
+					BattlegroundsAutomationController.OnReconnect();
 					return;
+				}
 				gameState.GameHandler?.HandleGameReconnect(logLine.Time);
 			}
 		}

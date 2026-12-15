@@ -94,7 +94,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			}
 		}
 
-		internal static void EnsureMatchSession(GameV2 game, bool isReconnectHint = false)
+		private static void EnsureMatchSession(GameV2 game)
 		{
 			if(!Config.Instance.BgsSaveMatchReviews || !game.IsBattlegroundsMatch)
 				return;
@@ -103,7 +103,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			{
 				var resumingAfterCrash = _currentMatch != null
 					&& _currentMatch.EndedAt == null
-					&& (isReconnectHint || (_lastCrashUtc != DateTime.MinValue && DateTime.UtcNow - _lastCrashUtc <= CrashResumeWindow));
+					&& _lastCrashUtc != DateTime.MinValue;
 
 				if(resumingAfterCrash)
 				{
@@ -123,6 +123,8 @@ namespace Hearthstone_Deck_Tracker.Automation
 
 				var now = DateTime.Now;
 				var matchId = now.ToString("yyyy-MM-dd_HH-mm-ss");
+				if(Directory.Exists(Path.Combine(ReviewsRootDir, matchId)))
+					matchId += "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
 				var dir = Path.Combine(ReviewsRootDir, matchId);
 				Directory.CreateDirectory(Path.Combine(dir, "screenshots"));
 
@@ -144,7 +146,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			if(!Config.Instance.BgsSaveMatchReviews || !game.IsBattlegroundsMatch)
 				return;
 
-			EnsureMatchSession(game, game.CurrentGameStats?.IsReconnect ?? false);
+			EnsureMatchSession(game);
 			CancelTurnCaptures();
 
 			lock(Sync)
@@ -186,7 +188,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			_ = CaptureShoppingTurnSequenceAsync(game, snapshot.Turn, ct);
 		}
 
-		internal static void OnCombatStart(GameV2 game, int turn)
+		internal static void OnCombatStart(GameV2 game, DecisionSnapshot snapshot, bool simulationEnabled)
 		{
 			if(!Config.Instance.BgsSaveMatchReviews || !game.IsBattlegroundsMatch)
 				return;
@@ -194,7 +196,8 @@ namespace Hearthstone_Deck_Tracker.Automation
 			CancelTurnCaptures();
 			EnsureMatchSession(game);
 
-			var snapshot = DecisionSnapshotCapture.Capture(game);
+			var turn = snapshot.Turn;
+			CancellationToken ct;
 			lock(Sync)
 			{
 				if(_currentMatch == null)
@@ -203,10 +206,13 @@ namespace Hearthstone_Deck_Tracker.Automation
 				var tr = GetOrCreateTurnLocked(turn);
 				tr.CombatState = snapshot;
 				tr.CombatSnapshot = BattlegroundsStateSerializer.BuildPromptContext(snapshot);
+				tr.BobsBuddySummary = simulationEnabled ? "" : "本回合未运行战斗模拟";
+				_turnCaptureCts = new CancellationTokenSource();
+				ct = _turnCaptureCts.Token;
 				FlushLocked();
 			}
 
-			_ = CaptureDelayedAsync(game, turn, delayMs: 1200, suffix: "combat_start", label: $"T{turn} 战斗开局", CancellationToken.None, updateCombatSummary: true);
+			_ = CaptureDelayedAsync(game, turn, delayMs: 1200, suffix: "combat_start", label: $"T{turn} 战斗开局", ct, updateCombatSummary: simulationEnabled);
 		}
 
 		internal static void RecordAction(int turn, string action)
@@ -222,7 +228,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			}
 		}
 
-		internal static void RecordAiAdvice(int turn, string advice)
+		internal static void RecordAiAdvice(DecisionSnapshot snapshot, string advice)
 		{
 			if(!Config.Instance.BgsSaveMatchReviews)
 				return;
@@ -230,8 +236,8 @@ namespace Hearthstone_Deck_Tracker.Automation
 			{
 				if(_currentMatch == null || _currentMatch.EndedAt != null)
 					return;
-				var tr = GetOrCreateTurnLocked(turn);
-				tr.AiAdvices.Add($"[{DateTime.Now:HH:mm:ss}]\n{advice}");
+				var tr = GetOrCreateTurnLocked(snapshot.Turn);
+				tr.AiAdvices.Add($"[{DateTime.Now:HH:mm:ss} · 局面 {snapshot.Revision}]\n{advice}");
 				FlushLocked();
 			}
 		}
@@ -270,6 +276,22 @@ namespace Hearthstone_Deck_Tracker.Automation
 					? "炉石传说在对局中意外退出，已触发自动重启（重连后将继续写入本复盘目录）"
 					: "炉石传说在对局中退出，已即时落盘保存当前复盘数据");
 				FlushLocked();
+			}
+		}
+
+		internal static void CloseUnconfirmedMatch()
+		{
+			CancelTurnCaptures();
+			lock(Sync)
+			{
+				if(_currentMatch == null)
+					return;
+				_currentMatch.EndedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+				AppendEventLocked("无法确认重连后仍是同一对局，后续记录将单独保存");
+				FlushLocked();
+				_currentMatch = null;
+				_currentMatchDir = null;
+				_lastCrashUtc = DateTime.MinValue;
 			}
 		}
 
@@ -348,9 +370,12 @@ namespace Hearthstone_Deck_Tracker.Automation
 			try
 			{
 				await Task.Delay(delayMs, ct);
+				ct.ThrowIfCancellationRequested();
+				if(!Config.Instance.BgsSaveMatchReviews || !game.IsBattlegroundsCombatPhase || game.GetTurnNumber() != turn)
+					return;
 				if(updateCombatSummary)
 				{
-					var bbSummary = BobsBuddyInvoker.GetLastCombatSummary();
+					var bbSummary = BobsBuddyInvoker.GetLastCombatSummary(game.CurrentGameStats?.GameId, turn);
 					if(!string.IsNullOrWhiteSpace(bbSummary))
 					{
 						lock(Sync)
@@ -411,7 +436,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 			return true;
 		}
 
-		private static void CancelTurnCaptures()
+		internal static void CancelTurnCaptures()
 		{
 			CancellationTokenSource? cts;
 			lock(Sync)

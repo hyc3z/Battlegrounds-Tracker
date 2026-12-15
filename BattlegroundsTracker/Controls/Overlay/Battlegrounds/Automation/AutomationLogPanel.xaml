@@ -106,40 +106,63 @@
                 </Grid>
             </Border>
 
-            <!-- Collapsible log list -->
+            <!-- Only the current advice is actionable. Log entries scroll independently. -->
             <Border BorderBrush="#2E3236"
                     BorderThickness="0,1,0,0"
                     Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
-                <ScrollViewer x:Name="LogScrollViewer"
-                              MaxHeight="240"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled"
-                              Padding="6,4">
-                    <ItemsControl ItemsSource="{Binding Entries}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type automation:AutomationLogEntry}">
-                                <Grid Margin="0,1">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0"
-                                               Text="{Binding Timestamp}"
-                                               Foreground="#7F8C8D"
-                                               FontFamily="Consolas"
-                                               FontSize="10.5"
-                                               Margin="0,1,6,0"
-                                               VerticalAlignment="Top" />
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Message}"
-                                               Foreground="{Binding MessageBrush}"
-                                               FontSize="11"
-                                               TextWrapping="Wrap" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <Grid MaxHeight="240">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Background="#1D303E"
+                            Padding="6,4,6,6"
+                            Visibility="{Binding HasCurrentAdvice, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="当前建议" Foreground="#7CC6FE" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,3" />
+                            <ScrollViewer x:Name="AdviceScrollViewer"
+                                          MaxHeight="136"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock Text="{Binding CurrentAdvice, NotifyOnTargetUpdated=True}"
+                                           TargetUpdated="OnAdviceUpdated"
+                                           Foreground="#F0F6FA"
+                                           FontSize="12"
+                                           TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer x:Name="LogScrollViewer"
+                                  Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="6,4">
+                        <ItemsControl ItemsSource="{Binding Entries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type automation:AutomationLogEntry}">
+                                    <Grid Margin="0,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding Timestamp}"
+                                                   Foreground="#7F8C8D"
+                                                   FontFamily="Consolas"
+                                                   FontSize="10.5"
+                                                   Margin="0,1,6,0"
+                                                   VerticalAlignment="Top" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Message}"
+                                                   Foreground="{Binding MessageBrush}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </StackPanel>
     </Border>

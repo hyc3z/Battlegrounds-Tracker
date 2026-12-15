@@ -641,10 +641,6 @@ namespace Hearthstone_Deck_Tracker
 		private DateTime _lastGameStartTimestamp = DateTime.MinValue;
 		public void HandleGameStart(DateTime timestamp)
 		{
-			if(BattlegroundsMatchRecorder.HasUnfinishedCrashedMatch)
-				BattlegroundsActionHistory.Record(_game.GetTurnNumber(), "炉石闪退后已重连回对局");
-			else
-				BattlegroundsActionHistory.Reset();
 			_game.InvalidateMatchInfoCache();
 			if(_game.CurrentGameMode == Practice && !_game.IsInMenu && !_handledGameEnd
 				&& _lastGameStartTimestamp > DateTime.MinValue && timestamp > _lastGameStartTimestamp)
@@ -652,6 +648,8 @@ namespace Hearthstone_Deck_Tracker
 			_lastGameStartTimestamp = timestamp;
 			if(DateTime.Now - _lastGameStart < new TimeSpan(0, 0, 0, 5)) //game already started
 				return;
+			if(!BattlegroundsMatchRecorder.HasUnfinishedCrashedMatch)
+				BattlegroundsActionHistory.Reset();
 			_handledGameEnd = false;
 			_lastGameStart = DateTime.Now;
 			Log.Info("--- Game start ---");
@@ -677,6 +675,7 @@ namespace Hearthstone_Deck_Tracker
 
 			_game.MetaData.AccountId = Reflection.Client.GetAccountId();
 			_game.MetaData.ServerInfo = Reflection.Client.GetServerInfo();
+			BattlegroundsAutomationController.OnGameStart(_game);
 
 			var selectedDeck = DeckList.Instance.ActiveDeckVersion;
 
@@ -748,6 +747,7 @@ namespace Hearthstone_Deck_Tracker
 			if(DateTime.Now - _lastReconnectStartTimestamp < new TimeSpan(0, 0, 0, 5)) // game already started
 				return;
 			_lastReconnectStartTimestamp = timestamp;
+			BattlegroundsAutomationController.OnReconnect();
 
 			for(var i = 0; i < 20 && (_game.GameEntity is null || _game.CurrentMode != Mode.GAMEPLAY); i++)
 				await Task.Delay(500);
@@ -824,11 +824,19 @@ namespace Hearthstone_Deck_Tracker
 				Core.Overlay.HideMercenariesGameOverlay();
 				Core.HandleGameEnd();
 				DeckManager.ResetAutoSelectCount();
-				if(_game.IsBattlegroundsMatch && stateComplete)
+				if(_game.IsBattlegroundsMatch)
 				{
-					BattlegroundsAutomationController.OnGameEnd(_game);
-					BobsBuddyInvoker.GetInstance(_game.CurrentGameStats.GameId, _game.GetTurnNumber())?.StartShoppingAsync(true);
-					OpponentDeadForTracker.Reset();
+					// Leaving the game scene can precede STATE COMPLETE. A disconnect must
+					// still retire pending advice without closing the resumable review.
+					if(!stateComplete && (_game.IsChinaModuleActive || BattlegroundsMatchRecorder.HasUnfinishedCrashedMatch))
+						BattlegroundsAutomationController.OnReconnect();
+					else
+						BattlegroundsAutomationController.OnGameEnd(_game);
+					if(stateComplete)
+					{
+						BobsBuddyInvoker.GetInstance(_game.CurrentGameStats.GameId, _game.GetTurnNumber())?.StartShoppingAsync(true);
+						OpponentDeadForTracker.Reset();
+					}
 				}
 				if(_game.IsTraditionalHearthstoneMatch)
 				{
@@ -1530,11 +1538,12 @@ namespace Hearthstone_Deck_Tracker
 
 		public void HandlePlayerEntityChoices(IHsChoice choice)
 		{
+			var offeredIds = choice.OfferedEntityIds.ToList();
 			if(choice.ChoiceType == ChoiceType.GENERAL && _game.IsBattlegroundsMatch)
 			{
-				var offeredEntities = choice.OfferedEntityIds?
+				var offeredEntities = offeredIds
 					.Select(id => _game.Entities.TryGetValue(id, out var e) ? e : null)
-					.WhereNotNull().ToList() ?? new List<Entity>();
+					.WhereNotNull().ToList();
 
 				// trinket picking
 				if(
@@ -1558,8 +1567,12 @@ namespace Hearthstone_Deck_Tracker
 				}
 			}
 
+			if(_game.Player.OfferedChoiceId == choice.Id && _game.Player.OfferedEntityIds.SequenceEqual(offeredIds))
+				return;
 			_game.Player.OfferedChoiceId = choice.Id;
-			_game.Player.OfferedEntityIds = choice.OfferedEntityIds.ToList();
+			_game.Player.OfferedEntityIds = offeredIds;
+			if(_game.IsBattlegroundsMatch)
+				BattlegroundsAutomationController.OnDecisionStateChanged(_game);
 		}
 
 		private async Task HandleBattlegroundsFinleyChoice(List<Entity> offeredHeroPowers)
@@ -1730,6 +1743,8 @@ namespace Hearthstone_Deck_Tracker
 			{
 				_game.Player.OfferedChoiceId = null;
 				_game.Player.OfferedEntityIds.Clear();
+				if(_game.IsBattlegroundsMatch)
+					BattlegroundsAutomationController.OnDecisionStateChanged(_game);
 			}
 		}
 

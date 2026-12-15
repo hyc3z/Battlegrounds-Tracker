@@ -41,6 +41,7 @@ internal sealed record DecisionSnapshot
 {
 	public int SchemaVersion => 1;
 	public Guid? MatchId { get; init; }
+	public long Revision { get; init; }
 	public int? HearthstoneBuild { get; init; }
 	public DateTime CapturedAtUtc { get; init; }
 	public int Turn { get; init; }

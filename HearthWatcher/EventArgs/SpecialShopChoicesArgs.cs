@@ -17,27 +17,29 @@ public class SpecialShopChoicesArgs : System.EventArgs
 		MousedOverSlot = mousedOverSlot;
 	}
 
-	public override bool Equals(object? obj)
+	public bool HasSameOffers(SpecialShopChoicesArgs? other)
 	{
-		if (obj is not SpecialShopChoicesArgs other)
+		if(other == null || IsActive != other.IsActive || BoardCards.Count != other.BoardCards.Count)
 			return false;
 
-		if (IsActive != other.IsActive)
-			return false;
-
-		if (MousedOverSlot != other.MousedOverSlot)
-			return false;
-
-		if (BoardCards.Count != other.BoardCards.Count)
-			return false;
-
-		for (int i = 0; i < BoardCards.Count; i++)
+		for(var i = 0; i < BoardCards.Count; i++)
 		{
 			var thisCard = BoardCards[i];
 			var otherCard = other.BoardCards[i];
-			if (thisCard?.EntityId != otherCard?.EntityId)
+			if(thisCard?.EntityId != otherCard?.EntityId || thisCard?.CardId != otherCard?.CardId)
 				return false;
-			if ((thisCard?.Hovered ?? false) != (otherCard?.Hovered ?? false))
+		}
+		return true;
+	}
+
+	public override bool Equals(object? obj)
+	{
+		if(obj is not SpecialShopChoicesArgs other || MousedOverSlot != other.MousedOverSlot || !HasSameOffers(other))
+			return false;
+
+		for(var i = 0; i < BoardCards.Count; i++)
+		{
+			if((BoardCards[i]?.Hovered ?? false) != (other.BoardCards[i]?.Hovered ?? false))
 				return false;
 		}
 
@@ -51,6 +53,7 @@ public class SpecialShopChoicesArgs : System.EventArgs
 		foreach (var card in BoardCards)
 		{
 			hash ^= card?.EntityId?.GetHashCode() ?? 0;
+			hash ^= card?.CardId?.GetHashCode() ?? 0;
 			hash ^= (card?.Hovered ?? false).GetHashCode();
 		}
 		return hash;

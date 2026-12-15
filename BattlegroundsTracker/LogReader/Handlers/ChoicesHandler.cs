@@ -11,9 +11,25 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers;
 internal class ChoicesHandler
 {
 	private IChoiceWithId? _tmpChoice { get; set; } = null;
+	private Guid? _gameId;
+
+	private void CheckGame(IHsGameState gameState, IGame game)
+	{
+		if(game.CurrentGameStats?.GameId is not Guid gameId || gameId == _gameId)
+			return;
+		if(_gameId.HasValue)
+		{
+			// Choice and task list IDs are reused in the next game.
+			_tmpChoice = null;
+			gameState.ChoicesById.Clear();
+			gameState.ChoicesByTaskList.Clear();
+		}
+		_gameId = gameId;
+	}
 
 	public void Handle(string logLine, IHsGameState gameState, IGame game)
 	{
+		CheckGame(gameState, game);
 		if(ChoicesHeaderRegex.IsMatch(logLine))
 		{
 			if(_tmpChoice != null)
@@ -85,11 +101,10 @@ internal class ChoicesHandler
 			{
 				foreach(var choice in choices)
 				{
-					if(choice is OfferedChoice tc)
-					{
-						if(tc.PlayerId == game.Player.Id)
-							gameState.GameHandler?.HandlePlayerEntityChoices(tc);
-					}
+					// A later offer or completion may already have superseded this queued choice.
+					if(choice is OfferedChoice tc && tc.PlayerId == game.Player.Id
+						&& gameState.ChoicesById.TryGetValue(tc.Id, out var current) && ReferenceEquals(tc, current))
+						gameState.GameHandler?.HandlePlayerEntityChoices(tc);
 				}
 				gameState.ChoicesByTaskList.Remove(taskList);
 			}
@@ -101,6 +116,7 @@ internal class ChoicesHandler
 		if(_tmpChoice == null)
 			return;
 
+		CheckGame(gameState, game);
 		if(_tmpChoice is ChoiceBuilder cb)
 		{
 			var choice = cb.BuildOfferedChoice();

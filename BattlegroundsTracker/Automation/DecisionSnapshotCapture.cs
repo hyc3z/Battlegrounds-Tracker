@@ -16,6 +16,7 @@ internal static class DecisionSnapshotCapture
 		var player = game.Player;
 		var resources = game.PlayerEntity;
 		var gameId = game.CurrentGameStats?.GameId;
+		var turn = game.GetTurnNumber();
 		var combat = game.IsBattlegroundsCombatPhase;
 		var entities = player.PlayerEntities.ToList();
 		var board = entities.Where(e => e.IsInPlay).ToList();
@@ -32,7 +33,7 @@ internal static class DecisionSnapshotCapture
 			MatchId = gameId,
 			HearthstoneBuild = game.MetaData.HearthstoneBuild,
 			CapturedAtUtc = DateTime.UtcNow,
-			Turn = game.GetTurnNumber(),
+			Turn = turn,
 			IsCombat = combat,
 			ChoiceId = combat ? null : player.OfferedChoiceId,
 			Hero = hero == null ? null : CaptureCard(hero, 0),
@@ -59,7 +60,7 @@ internal static class DecisionSnapshotCapture
 			Hand = hand,
 			Shop = shop,
 			Offers = CaptureOffers(offers, game.Entities, shop, shopChoice),
-			LastCombat = BobsBuddyInvoker.GetLastCombatSummary(),
+			LastCombat = BobsBuddyInvoker.GetLastCombatSummary(gameId, combat ? turn : turn - 1),
 			RecentActions = BattlegroundsActionHistory.GetRecent(15).AsReadOnly()
 		};
 	}

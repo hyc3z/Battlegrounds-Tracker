@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using HearthMirror;
 using HearthMirror.Enums;
 using HearthMirror.Objects;
+using Hearthstone_Deck_Tracker.Automation;
 using Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.MinionPinning;
 using Hearthstone_Deck_Tracker.Enums.Hearthstone;
 using Hearthstone_Deck_Tracker.Hearthstone.Entities;
@@ -23,7 +24,9 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			UiWatcher.Change += OnUiChange;
 			SceneWatcher.Change += (sender, args) => SceneHandler.OnSceneUpdate((Mode)args.PrevMode, (Mode)args.Mode, args.SceneLoaded, args.Transitioning, args.LoadingScreenPhase);
 			ChoicesWatcher.Change += (sender, args) => Core.Overlay.SetChoicesVisible(args.CurrentChoice?.IsVisible ?? false, args.CurrentChoice?.IsShopChoice ?? false, args.CurrentChoice?.Cards);
+			ChoicesWatcher.ShopVisibilityChanged += () => BattlegroundsAutomationController.OnDecisionStateChanged(Core.Game);
 			SpecialShopChoicesStateWatcher.Change += (sender, args) => Core.Overlay.HandleSpecialShop(args);
+			SpecialShopChoicesStateWatcher.OffersChanged += () => BattlegroundsAutomationController.OnDecisionStateChanged(Core.Game);
 			DiscoverStateWatcher.Change += OnDiscoverStateChange;
 			BigCardWatcher.Change += OnBigCardChange;
 			PlayZoneWatcher.Change += OnPlayZoneChange;

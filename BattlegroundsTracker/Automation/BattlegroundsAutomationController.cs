@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using HearthDb.Enums;
 using Hearthstone_Deck_Tracker.BobsBuddy;
 using Hearthstone_Deck_Tracker.Controls.Overlay.Battlegrounds.Automation;
@@ -24,15 +25,13 @@ namespace Hearthstone_Deck_Tracker.Automation
 		private static readonly TimeSpan AutoRestartCooldown = TimeSpan.FromSeconds(20);
 
 		private static CancellationTokenSource? _activeCts;
-		private static CancellationTokenSource? _adviceCts;
-		private static int _shoppingSequence;
-		private static int _adviceGeneration;
+		private static DecisionSession? _decisions;
+		private static CancellationTokenSource? _shoppingDelay;
 		private static int _lastTurn2UpgradeAttemptedGameHash;
 		private static DateTime _lastTurn2UpgradeAttemptedUtc = DateTime.MinValue;
 		private static DateTime _lastReconnectTriggeredUtc = DateTime.MinValue;
 		private static DateTime _lastAutoRestartUtc = DateTime.MinValue;
 		private static bool _isBusy;
-		private static bool _isAdvising;
 		private static bool _isRestartingHearthstone;
 
 		private static AutomationLogViewModel? UiLog => Core.Overlay?.AutomationLogVM;
@@ -61,11 +60,16 @@ namespace Hearthstone_Deck_Tracker.Automation
 
 		private static void SetStatus(string status, AutomationLogLevel level = AutomationLogLevel.Info, bool isBusy = false)
 		{
-			UiLog?.SetStatus(status, level, isBusy);
+			// A positioning or upgrade callback must not hide the Stop button for an active request.
+			if(_decisions?.IsRequesting == true)
+				UiLog?.SetStatus("AI 思考中...", AutomationLogLevel.Busy, true);
+			else
+				UiLog?.SetStatus(status, level, isBusy);
 		}
 
 		internal static void NotifyReconnectTriggered()
 		{
+			OnReconnect();
 			lock(Sync)
 				_lastReconnectTriggeredUtc = DateTime.UtcNow;
 			EmitLog("已触发一键断线重连", AutomationLogLevel.Info);
@@ -73,8 +77,7 @@ namespace Hearthstone_Deck_Tracker.Automation
 
 		internal static void OnHearthstoneExited(bool wasInBgsMatch)
 		{
-			Interlocked.Increment(ref _shoppingSequence);
-			CancelActive("炉石传说已退出");
+			ResetAdvice("炉石传说已退出");
 
 			bool recentlyReconnected;
 			bool shouldAutoRestart;
@@ -146,55 +149,120 @@ namespace Hearthstone_Deck_Tracker.Automation
 			}
 		}
 
+		internal static void DismissAdvice()
+		{
+			if(_decisions is { HasAdvice: true } session)
+				session.Stop();
+		}
+
 		internal static void CancelActive(string reason)
 		{
-			Interlocked.Increment(ref _adviceGeneration);
+			if(_decisions?.Watching == true)
+			{
+				_decisions.Stop();
+				if(!Config.Instance.BgsSaveMatchReviews)
+					CancelShoppingDelay();
+				UiLog?.SetCurrentAdvice(null);
+				SetStatus("已中止", AutomationLogLevel.Warning);
+			}
+			CancelAction(reason);
+		}
+
+		private static void CancelAction(string reason)
+		{
 			CancellationTokenSource? toCancel;
-			CancellationTokenSource? adviceToCancel;
 			lock(Sync)
 			{
 				toCancel = _activeCts;
 				_activeCts = null;
-				adviceToCancel = _adviceCts;
-				_adviceCts = null;
 			}
-			if(toCancel != null)
+			if(toCancel == null)
+				return;
+			EmitLog($"中止当前任务：{reason}", AutomationLogLevel.Warning);
+			SetStatus("已中止", AutomationLogLevel.Warning);
+			try { toCancel.Cancel(); }
+			catch(ObjectDisposedException) { }
+		}
+
+		private static void CancelShoppingDelay()
+		{
+			var delay = _shoppingDelay;
+			_shoppingDelay = null;
+			delay?.Cancel();
+		}
+
+		internal static void OnShutdown()
+		{
+			CancelShoppingDelay();
+			BattlegroundsMatchRecorder.CancelTurnCaptures();
+			_decisions?.Invalidate();
+			_decisions = null;
+		}
+
+		private static bool CanObserve(GameV2 game) => !Core.IsShuttingDown && !game.IsInMenu
+			&& game.CurrentGameStats != null && game.IsBattlegroundsSoloMatch && !game.Spectator
+			&& game.GameEntity?.GetTag(GameTag.STATE) != (int)State.COMPLETE;
+
+		private static DecisionSession GetSession(GameV2 game)
+		{
+			var gameId = game.CurrentGameStats!.GameId;
+			if(_decisions?.GameId == gameId)
+				return _decisions;
+
+			var handle = game.MetaData.ServerInfo?.GameHandle ?? 0;
+			if(_decisions != null)
 			{
-				EmitLog($"中止当前任务：{reason}", AutomationLogLevel.Warning);
-				SetStatus("已中止", AutomationLogLevel.Warning, isBusy: false);
-				try
-				{
-					toCancel.Cancel();
-				}
-				catch
-				{
-				}
+				CancelShoppingDelay();
+				UiLog?.SetCurrentAdvice(null);
+				if(_decisions.Reconnect(gameId, handle))
+					return _decisions;
+
+				// A short crash interval alone does not prove that this is the same match.
+				BattlegroundsMatchRecorder.CloseUnconfirmedMatch();
+				BattlegroundsActionHistory.Reset();
 			}
-			if(adviceToCancel != null)
-			{
-				SetStatus("已中止", AutomationLogLevel.Warning);
-				try
-				{
-					adviceToCancel.Cancel();
-				}
-				catch
-				{
-				}
-			}
+			return _decisions = new DecisionSession(gameId, handle);
+		}
+
+		internal static void OnGameStart(GameV2 game)
+		{
+			ResetAdvice("对局开始");
+			if(CanObserve(game))
+				GetSession(game);
+		}
+
+		internal static void OnReconnect()
+		{
+			ResetAdvice("正在重连");
+			BattlegroundsMatchRecorder.CancelTurnCaptures();
+		}
+
+		private static void ResetAdvice(string reason)
+		{
+			CancelShoppingDelay();
+			CancelActive(reason);
+			_decisions?.Invalidate();
 		}
 
 		internal static void OnShoppingTurnStart(GameV2 game, int turn)
 		{
-			CancelActive("进入新回合");
-
-			if(!game.IsBattlegroundsMatch || game.IsBattlegroundsDuosMatch)
+			if(!CanObserve(game))
+			{
+				CancelActive("已离开单人战棋对局");
+				return;
+			}
+			var session = GetSession(game);
+			if(!session.EnterPhase(turn, combat: false, automatic: Config.Instance.BgsLlmAutoAdviseOnTurnStart))
 				return;
 
+			CancelShoppingDelay();
+			CancelAction("进入新回合");
+			UiLog?.SetCurrentAdvice(null);
 			BattlegroundsMatchRecorder.OnShoppingTurnStart(game, turn);
 
 			var tier = game.Player.Hero?.GetTag(GameTag.PLAYER_TECH_LEVEL) ?? 0;
 			var gold = DecisionSnapshotCapture.GetAvailableGold(game.PlayerEntity);
-			SetStatus($"购物中 (T{turn})", AutomationLogLevel.Info, isBusy: false);
+			SetStatus($"购物中 (T{turn})");
 			EmitLog($"第 {turn} 回合购物开始（{tier} 本，可用金币 {gold?.ToString() ?? "未知"}）");
 
 			if(turn == 2)
@@ -205,25 +273,47 @@ namespace Hearthstone_Deck_Tracker.Automation
 					EmitLog("T2 自动升本未开启（可在设置中启用）");
 			}
 
-			if(Config.Instance.BgsSaveMatchReviews || Config.Instance.BgsLlmAutoAdviseOnTurnStart)
-				_ = CaptureShoppingStartAsync(game, turn);
+			if(Config.Instance.BgsSaveMatchReviews || session.AutomaticPending)
+				_ = CaptureShoppingStartAsync(game, session, turn);
 		}
 
-		internal static void OnCombatStart(GameV2 game, int turn)
+		internal static void OnCombatStart(GameV2 game, int turn, bool simulationEnabled)
 		{
-			Interlocked.Increment(ref _shoppingSequence);
-			CancelActive("战斗开始");
-			BattlegroundsMatchRecorder.OnCombatStart(game, turn);
-			SetStatus("战斗中", AutomationLogLevel.Info, isBusy: false);
+			if(!CanObserve(game))
+			{
+				CancelActive("战斗开始");
+				return;
+			}
+			var session = GetSession(game);
+			if(!session.EnterPhase(turn, combat: true))
+				return;
+			CancelShoppingDelay();
+			CancelAction("战斗开始");
+			UiLog?.SetCurrentAdvice(null);
+			SetStatus("战斗中");
+			if(Config.Instance.BgsSaveMatchReviews)
+			{
+				try
+				{
+					var combat = DecisionSnapshotCapture.Capture(game);
+					var snapshot = session.Observe(combat with { Turn = turn, LastCombat = null });
+					BattlegroundsMatchRecorder.OnCombatStart(game, snapshot, simulationEnabled);
+				}
+				catch(Exception ex)
+				{
+					Log.Warn($"[Automation] 战斗阶段快照采集失败：{ex.Message}");
+				}
+			}
 		}
 
 		internal static void OnGameEnd(GameV2 game)
 		{
-			Interlocked.Increment(ref _shoppingSequence);
+			CancelShoppingDelay();
 			CancelActive("对局结束");
+			_decisions = null;
 			BattlegroundsMatchRecorder.OnGameEnd(game);
 			BattlegroundsActionHistory.Reset();
-			SetStatus("待机", AutomationLogLevel.Info, isBusy: false);
+			SetStatus("待机");
 		}
 
 		internal static async Task CaptureManualScreenshotAsync()
@@ -235,105 +325,182 @@ namespace Hearthstone_Deck_Tracker.Automation
 				EmitLog("截图跳过（需在酒馆战棋对局中且炉石窗口在前台）", AutomationLogLevel.Warning);
 		}
 
-		private static async Task CaptureShoppingStartAsync(GameV2 game, int turn)
+		private static async Task CaptureShoppingStartAsync(GameV2 game, DecisionSession session, int turn)
 		{
-			var sequence = Interlocked.Increment(ref _shoppingSequence);
-			var generation = Volatile.Read(ref _adviceGeneration);
-			var autoAdvise = Config.Instance.BgsLlmAutoAdviseOnTurnStart;
-			var gameId = game.CurrentGameStats?.GameId;
+			using var delay = new CancellationTokenSource();
+			_shoppingDelay = delay;
 			try
 			{
-				// Let the shop settle once. The replay and automatic advice must see the same cards.
-				await Task.Delay(1500);
-				if(sequence != Volatile.Read(ref _shoppingSequence) || gameId != game.CurrentGameStats?.GameId
-					|| game.IsInMenu || !game.IsBattlegroundsSoloMatch || game.IsBattlegroundsCombatPhase || game.GetTurnNumber() != turn)
+				// Record once even when the user stopped automatic advice or already asked manually.
+				await Task.Delay(1500, delay.Token);
+				if(_shoppingDelay != delay)
 					return;
-				var advise = autoAdvise && Config.Instance.BgsLlmAutoAdviseOnTurnStart && generation == Volatile.Read(ref _adviceGeneration);
-				if(!advise && !Config.Instance.BgsSaveMatchReviews)
+				_shoppingDelay = null;
+				if(!IsLive(game, session) || game.IsBattlegroundsCombatPhase || game.GetTurnNumber() != turn)
+				{
+					if(session.AutomaticPending)
+						session.Stop();
 					return;
-				var snapshot = DecisionSnapshotCapture.Capture(game);
+				}
+				if(!session.AutomaticPending && !Config.Instance.BgsSaveMatchReviews)
+					return;
+
+				var snapshot = Observe(game, session);
 				BattlegroundsMatchRecorder.RecordShoppingSnapshot(game, snapshot);
-				if(advise)
-					await RequestLlmAdviceAsync(snapshot);
+				if(session.AutomaticPending)
+				{
+					if(Config.Instance.BgsLlmAutoAdviseOnTurnStart)
+						_ = AskAsync(session);
+					else
+						session.Stop();
+				}
 			}
+			catch(OperationCanceledException) when(delay.IsCancellationRequested) { }
 			catch(Exception ex)
 			{
+				if(session.AutomaticPending)
+					session.Stop();
 				Log.Warn($"[Automation] 购物阶段快照采集失败：{ex.Message}");
-			}
-		}
-
-		internal static async Task RequestLlmAdviceAsync(DecisionSnapshot? snapshot = null)
-		{
-			var game = Core.Game;
-			if(!game.IsBattlegroundsMatch)
-			{
-				EmitLog("仅在酒馆战棋对局中支持 AI 分析", AutomationLogLevel.Warning);
-				return;
-			}
-
-			CancellationTokenSource request;
-			lock(Sync)
-			{
-				if(_isAdvising)
-				{
-					EmitLog("AI 正在分析中，请稍候...", AutomationLogLevel.Warning);
-					return;
-				}
-				_isAdvising = true;
-				_adviceCts = request = new CancellationTokenSource();
-			}
-
-			var ct = request.Token;
-			try
-			{
-				if(UiLog != null)
-					UiLog.IsExpanded = true;
-				var modelName = string.IsNullOrWhiteSpace(Config.Instance.BgsLlmModel) ? "deepseek-flash" : Config.Instance.BgsLlmModel.Trim();
-				SetStatus("AI 思考中...", AutomationLogLevel.Busy, isBusy: true);
-				EmitLog($"正在调用 {modelName} 分析当前局势与操作...", AutomationLogLevel.Busy);
-
-				snapshot ??= DecisionSnapshotCapture.Capture(game);
-				var statePrompt = BattlegroundsStateSerializer.BuildPromptContext(snapshot);
-
-				var response = await LlmAdvisorClient.RequestAdviceAsync(statePrompt, ct);
-				ct.ThrowIfCancellationRequested();
-				if(game.IsInMenu || snapshot.MatchId != game.CurrentGameStats?.GameId || snapshot.Turn != game.GetTurnNumber()
-					|| snapshot.IsCombat != game.IsBattlegroundsCombatPhase || (!snapshot.IsCombat && snapshot.ChoiceId != game.Player.OfferedChoiceId))
-				{
-					SetStatus("局面已变化，已忽略旧建议");
-					return;
-				}
-				if(response.Success)
-				{
-					BattlegroundsMatchRecorder.RecordAiAdvice(snapshot.Turn, response.Content);
-					EmitLog($"AI 建议（耗时 {response.ElapsedMs / 1000.0:0.1}s）：\n{response.Content}", AutomationLogLevel.Advice);
-					SetStatus($"AI 建议就绪 ({response.ElapsedMs / 1000.0:0.1}s)", AutomationLogLevel.Success, isBusy: false);
-				}
-				else
-				{
-					EmitLog(response.Content, AutomationLogLevel.Error);
-					SetStatus("AI 调用失败", AutomationLogLevel.Error, isBusy: false);
-				}
-			}
-			catch(OperationCanceledException) when(ct.IsCancellationRequested)
-			{
-				// CancelActive already transitioned the UI to the new phase or to stopped.
-			}
-			catch(Exception ex)
-			{
-				EmitLog($"AI 分析异常：{ex.Message}", AutomationLogLevel.Error);
-				Log.Error(ex);
-				SetStatus("AI 调用异常", AutomationLogLevel.Error, isBusy: false);
 			}
 			finally
 			{
-				lock(Sync)
+				if(_shoppingDelay == delay)
+					_shoppingDelay = null;
+			}
+		}
+
+		private static bool IsLive(GameV2 game, DecisionSession session)
+			=> _decisions == session && CanObserve(game) && session.GameId == game.CurrentGameStats?.GameId;
+
+		private static DecisionSnapshot Observe(GameV2 game, DecisionSession session)
+		{
+			var hadAdvice = session.IsRequesting || session.HasAdvice;
+			var wasPending = session.AutomaticPending;
+			var snapshot = session.Observe(DecisionSnapshotCapture.Capture(game));
+			if(wasPending && !session.AutomaticPending && !Config.Instance.BgsSaveMatchReviews)
+				CancelShoppingDelay();
+			if(hadAdvice && !session.Watching)
+				ClearStaleAdvice();
+			return snapshot;
+		}
+
+		private static void ClearStaleAdvice()
+		{
+			UiLog?.SetCurrentAdvice(null);
+			SetStatus("局面已变化，可重新提问", isBusy: IsBusy);
+		}
+
+		// One check per power-log batch or mirror event. Never submit a new model request here.
+		internal static void OnDecisionStateChanged(GameV2 game)
+		{
+			var dispatcher = Application.Current?.Dispatcher;
+			if(dispatcher != null && !dispatcher.CheckAccess())
+			{
+				dispatcher.InvokeAsync(() => OnDecisionStateChanged(game));
+				return;
+			}
+			if(_decisions is not { Watching: true } session)
+				return;
+			try
+			{
+				if(IsLive(game, session))
 				{
-					_isAdvising = false;
-					if(_adviceCts == request)
-						_adviceCts = null;
+					Observe(game, session);
+					return;
 				}
-				request.Dispose();
+			}
+			catch(Exception ex)
+			{
+				Log.Warn($"[Automation] 无法核对当前局面：{ex.Message}");
+			}
+			session.Invalidate();
+			ClearStaleAdvice();
+		}
+
+		internal static Task RequestLlmAdviceAsync()
+		{
+			var game = Core.Game;
+			if(!CanObserve(game) || game.GetTurnNumber() < 1)
+			{
+				EmitLog("请在单人酒馆战棋对局开始后提问", AutomationLogLevel.Warning);
+				return Task.CompletedTask;
+			}
+			try
+			{
+				var session = GetSession(game);
+				Observe(game, session);
+				if(!session.IsRequesting)
+					return AskAsync(session);
+				EmitLog("AI 正在分析中，请稍候...", AutomationLogLevel.Warning);
+			}
+			catch(Exception ex)
+			{
+				_decisions?.Invalidate();
+				ClearStaleAdvice();
+				Log.Warn($"[Automation] 无法读取当前局面：{ex.Message}");
+				EmitLog("未能读取当前局面，请稍后重试", AutomationLogLevel.Warning);
+			}
+			return Task.CompletedTask;
+		}
+
+		private static async Task AskAsync(DecisionSession session)
+		{
+			using var request = session.BeginRequest();
+			LlmAdviceResponse response;
+			try
+			{
+				if(!Config.Instance.BgsSaveMatchReviews)
+					CancelShoppingDelay();
+				if(UiLog is { } ui)
+				{
+					ui.IsExpanded = true;
+					ui.SetCurrentAdvice(null);
+					ui.SetStatus("AI 思考中...", AutomationLogLevel.Busy, true);
+				}
+				EmitLog($"正在分析第 {request.Snapshot.Turn} 回合局面...", AutomationLogLevel.Busy);
+				var prompt = BattlegroundsStateSerializer.BuildPromptContext(request.Snapshot);
+				response = await LlmAdvisorClient.RequestAdviceAsync(prompt, request.Token);
+			}
+			catch(OperationCanceledException) when(request.Token.IsCancellationRequested)
+			{
+				return;
+			}
+			catch(OperationCanceledException)
+			{
+				response = new LlmAdviceResponse(false, "AI 请求超时，请稍后重试", 0);
+			}
+			catch(Exception)
+			{
+				response = new LlmAdviceResponse(false, "AI 分析异常，请稍后重试", 0);
+			}
+
+			var dispatcher = Application.Current?.Dispatcher;
+			if(dispatcher != null && !dispatcher.CheckAccess())
+				await dispatcher.InvokeAsync(() => PublishAdvice(session, request, response));
+			else
+				PublishAdvice(session, request, response);
+		}
+
+		private static void PublishAdvice(DecisionSession session, DecisionRequest request, LlmAdviceResponse response)
+		{
+			// Both success and failure must survive a fresh, synchronous check on the UI thread.
+			if(_decisions != session || !session.Owns(request))
+				return;
+			OnDecisionStateChanged(Core.Game);
+			if(!session.TryFinish(request, response.Success))
+				return;
+
+			if(response.Success)
+			{
+				UiLog?.SetCurrentAdvice(response.Content);
+				BattlegroundsMatchRecorder.RecordAiAdvice(request.Snapshot, response.Content);
+				EmitLog($"第 {request.Snapshot.Turn} 回合建议已生成（耗时 {response.ElapsedMs / 1000.0:0.1}s）", AutomationLogLevel.Advice);
+				SetStatus("AI 建议就绪", AutomationLogLevel.Success, IsBusy);
+			}
+			else
+			{
+				UiLog?.AddLog(response.Content, AutomationLogLevel.Error);
+				SetStatus("AI 调用失败", AutomationLogLevel.Error, IsBusy);
 			}
 		}
 

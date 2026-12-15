@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BattlegroundsTracker\BattlegroundsTracker.csproj" AdditionalProperties="Platform=x64" />
+    <ProjectReference Include="..\..\HearthWatcher\HearthWatcher.csproj" AdditionalProperties="Platform=x64" />
     <Reference Include="HearthDb" HintPath="..\..\lib\HearthDb.dll" />
     <Reference Include="HearthMirror" HintPath="..\..\lib\HearthMirror.dll" />
   </ItemGroup>

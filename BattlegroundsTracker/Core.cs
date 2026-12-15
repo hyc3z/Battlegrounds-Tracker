@@ -212,6 +212,7 @@ namespace Hearthstone_Deck_Tracker
 			try
 			{
 				Log.Info("Shutting down...");
+				Automation.BattlegroundsAutomationController.OnShutdown();
 				_updateOverlay = false;
 				var logWatcher = LogWatcherManger.Stop(true);
 
@@ -246,6 +247,7 @@ namespace Hearthstone_Deck_Tracker
 			try
 			{
 				Log.Info("Session ending, shutting down cleanly...");
+				Automation.BattlegroundsAutomationController.OnShutdown();
 				IsShuttingDown = true;
 				_updateOverlay = false;
 				_ = LogWatcherManger.Stop(true);
