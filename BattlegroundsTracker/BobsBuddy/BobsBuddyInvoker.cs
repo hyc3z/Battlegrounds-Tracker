@@ -41,11 +41,6 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		private const int MinimumSimulationsToReportSentry = 2500;
 		private const int LichKingDelay = 2000;
 
-		// HDT upstream version that the bundled lib/BobsBuddy.dll and lib/HearthDb.dll correspond to.
-		// Remote.Config.Data.BobsBuddy.MinRequiredVersion uses HDT's versioning (e.g. 1.61.1),
-		// whereas BattlegroundsTracker uses its own versioning (0.1.x / 2.0.0-alpha.x).
-		internal static readonly Version UpstreamHdtVersion = new Version(1, 61, 3);
-
 		internal static int ThreadCount => Environment.ProcessorCount / 2;
 
 		private readonly GameV2 _game;
@@ -57,7 +52,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			{
 				var verStr = Remote.Config.Data?.BobsBuddy?.SentryMinRequiredVersion ?? string.Empty;
 				if(Version.TryParse(verStr, out var requiredVersion))
-					return UpstreamHdtVersion >= requiredVersion;
+					return BobsBuddyCompatibility.UpstreamHdtVersion >= requiredVersion;
 				return false;
 			}
 		}
@@ -112,7 +107,8 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			&& _lastCombat._input != null
 			&& _lastCombat.State is BobsBuddyState.Shopping or BobsBuddyState.ShoppingAfterPartial
 			&& !_lastCombat._game.IsBattlegroundsCombatPhase
-			&& !_lastCombat._game.IsBattlegroundsDuosMatch;
+			&& !_lastCombat._game.IsBattlegroundsDuosMatch
+			&& Remote.Config.Data?.BobsBuddy?.Disabled != true && !IsUpdateRequired;
 
 		internal static Task RerunLastCombatAsync() => _lastCombat?.RerunAsync() ?? Task.CompletedTask;
 
@@ -224,30 +220,22 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				return false;
 			if(Remote.Config.Data?.BobsBuddy?.Disabled ?? false)
 				return false;
-			if(ErrorState == BobsBuddyErrorState.None && IsUpdateRequired)
+			if(IsUpdateRequired)
 			{
-				DebugLog("Update required. Not running simulations.");
-				ErrorState = BobsBuddyErrorState.UpdateRequired;
-				BobsBuddyDisplay.SetErrorState(BobsBuddyErrorState.UpdateRequired);
+				if(ErrorState == BobsBuddyErrorState.None)
+				{
+					DebugLog($"战斗模拟版本不兼容，内置组件对应 {BobsBuddyCompatibility.UpstreamHdtVersion}，最低要求 {Remote.Config.Data?.BobsBuddy?.MinRequiredVersion}");
+					ErrorState = BobsBuddyErrorState.UpdateRequired;
+				}
+				return false;
 			}
 			if(ErrorState == BobsBuddyErrorState.UpdateRequired)
-				return false;
+				ErrorState = BobsBuddyErrorState.None;
 			return true;
 		}
 
 		internal static bool IsUpdateRequired =>
-			Version.TryParse(Remote.Config.Data?.BobsBuddy?.MinRequiredVersion, out var requiredVersion)
-			&& requiredVersion > UpstreamHdtVersion;
-
-		private static bool _requiredUpdateCheckForced;
-
-		// download the required update right away instead of waiting for the next periodic check
-		internal static void ForceUpdateCheckIfRequired()
-		{
-			if(_requiredUpdateCheckForced || !IsUpdateRequired)
-				return;
-			_requiredUpdateCheckForced = true;
-		}
+			BobsBuddyCompatibility.RequiresUpdate(Remote.Config.Data?.BobsBuddy?.MinRequiredVersion);
 
 		public bool TryStartCombat()
 		{
@@ -502,7 +490,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		internal async Task RerunAsync()
 		{
 			var input = _input;
-			if(_isRerunning || input == null || _game.IsBattlegroundsDuosMatch || _game.IsBattlegroundsCombatPhase)
+			if(_isRerunning || input == null || _game.IsBattlegroundsDuosMatch || _game.IsBattlegroundsCombatPhase || !ShouldRun())
 				return;
 			if(State is not (BobsBuddyState.Shopping or BobsBuddyState.ShoppingAfterPartial))
 				return;

@@ -1,5 +1,4 @@
 ﻿using Hearthstone_Deck_Tracker.Utility;
-using Hearthstone_Deck_Tracker.Utility.RemoteData;
 
 namespace Hearthstone_Deck_Tracker.BobsBuddy
 {
@@ -9,14 +8,13 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		{
 			if(errorState != BobsBuddyErrorState.None)
 			{
+				if(errorState == BobsBuddyErrorState.UpdateRequired)
+					return LocUtil.Get("BobsBuddyStatusMessage_UpdateRequired");
 				if(errorMessage != null)
 					return errorMessage;
 
 				switch(errorState)
 				{
-					case BobsBuddyErrorState.UpdateRequired:
-						var version = Remote.Config.Data?.BobsBuddy?.MinRequiredVersion ?? "";
-						return string.Format(LocUtil.Get("BobsBuddyStatusMessage_UpdateRequired"), version);
 					case BobsBuddyErrorState.NotEnoughData:
 						return LocUtil.Get("BobsBuddyStatusMessage_NotEnoughData");
 					case BobsBuddyErrorState.UnknownCards:

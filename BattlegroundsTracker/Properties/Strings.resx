@@ -3434,13 +3434,10 @@
     <value>Show results during shopping phase</value>
   </data>
   <data name="BobsBuddyStatusMessage_UpdateRequired" xml:space="preserve">
-    <value>HDT v{0} required.</value>
-  </data>
-  <data name="BobsBuddyStatusMessage_UpdateRequiredUpdateNow" xml:space="preserve">
-    <value>HDT v{0} required: {1}</value>
+    <value>战斗模拟需更新</value>
   </data>
   <data name="BobsBuddyStatusMessage_UpdateNow" xml:space="preserve">
-    <value>Update Now</value>
+    <value>查看新版</value>
   </data>
   <data name="BobsBuddyStatusMessage_NotEnoughData" xml:space="preserve">
     <value>Could not get accurate results</value>
@@ -5414,7 +5411,7 @@
     <value>Played Spells (Nagas)</value>
   </data>
   <data name="BobsBuddyWarningTooltip_UpdateAvailable" xml:space="preserve">
-    <value>A newer version of Hearthstone Deck Tracker ({0}) is available. Results may be less accurate until you update.</value>
+    <value>战斗模拟已有更新，请更新 Battlegrounds Tracker。</value>
   </data>
   <data name="Counter_SummonedBeasts" xml:space="preserve">
     <value>Summoned Beasts</value>
