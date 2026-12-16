@@ -62,6 +62,9 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
+      - name: Check simulator compatibility and combat results
+        run: dotnet run --project tests/BobsBuddyCompatibility -c Release
+
       - name: Build and package
         run: |
           if ($env:GITHUB_REF_TYPE -eq "tag") {

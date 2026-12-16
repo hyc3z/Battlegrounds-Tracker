@@ -2410,7 +2410,7 @@ namespace Hearthstone_Deck_Tracker.Properties {
         }
         
         /// <summary>
-        ///   查找类似 Update Now 的本地化字符串。
+        ///   查找类似 查看新版 的本地化字符串。
         /// </summary>
         public static string BobsBuddyStatusMessage_UpdateNow {
             get {
@@ -2419,20 +2419,11 @@ namespace Hearthstone_Deck_Tracker.Properties {
         }
         
         /// <summary>
-        ///   查找类似 HDT v{0} required. 的本地化字符串。
+        ///   查找类似 战斗模拟需更新 的本地化字符串。
         /// </summary>
         public static string BobsBuddyStatusMessage_UpdateRequired {
             get {
                 return ResourceManager.GetString("BobsBuddyStatusMessage_UpdateRequired", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 HDT v{0} required: {1} 的本地化字符串。
-        /// </summary>
-        public static string BobsBuddyStatusMessage_UpdateRequiredUpdateNow {
-            get {
-                return ResourceManager.GetString("BobsBuddyStatusMessage_UpdateRequiredUpdateNow", resourceCulture);
             }
         }
         
@@ -2464,7 +2455,7 @@ namespace Hearthstone_Deck_Tracker.Properties {
         }
         
         /// <summary>
-        ///   查找类似 A newer version of Hearthstone Deck Tracker ({0}) is available. Results may be less accurate until you update. 的本地化字符串。
+        ///   查找类似 战斗模拟已有更新，请更新 Battlegrounds Tracker。 的本地化字符串。
         /// </summary>
         public static string BobsBuddyWarningTooltip_UpdateAvailable {
             get {

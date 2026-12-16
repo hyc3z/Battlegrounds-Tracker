@@ -31,10 +31,14 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 		private void OnRemoteConfigLoaded(RemoteData.Config? config)
 		{
 			WarningState = GetWarningState(config);
-			if(BobsBuddyInvoker.IsUpdateRequired)
+			OnPropertyChanged(nameof(RerunVisibility));
+			var updateRequired = BobsBuddyCompatibility.RequiresUpdate(config?.BobsBuddy?.MinRequiredVersion);
+			if(_updateRequired != updateRequired)
 			{
-				ErrorState = BobsBuddyErrorState.UpdateRequired;
-				BobsBuddyInvoker.ForceUpdateCheckIfRequired();
+				_updateRequired = updateRequired;
+				NotifyErrorChanged();
+				if(updateRequired)
+					ShowResults(false);
 			}
 		}
 
@@ -137,23 +141,30 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 			}
 		}
 
+		// A remote version requirement can change between combats. Keep it separate
+		// from a combat-specific error so clearing one cannot clear the other.
+		private bool _updateRequired;
 		private BobsBuddyErrorState _errorState = BobsBuddyErrorState.None;
 		public BobsBuddyErrorState ErrorState
 		{
-			get => _errorState;
+			get => _updateRequired ? BobsBuddyErrorState.UpdateRequired : _errorState;
 			private set
 			{
 				if(_errorState == value)
 					return;
 				_errorState = value;
-				OnPropertyChanged();
-				OnPropertyChanged(nameof(StatusMessage));
-				OnPropertyChanged(nameof(StatusMessageSuffix));
-				OnPropertyChanged(nameof(UpdateNowText));
-				OnPropertyChanged(nameof(WarningIconVisibility));
-				OnPropertyChanged(nameof(WarningIconTextTooltip));
-				OnPropertyChanged(nameof(WarningIconTooltipEnabled));
+				NotifyErrorChanged();
 			}
+		}
+
+		private void NotifyErrorChanged()
+		{
+			OnPropertyChanged(nameof(ErrorState));
+			OnPropertyChanged(nameof(StatusMessage));
+			OnPropertyChanged(nameof(UpdateNowText));
+			OnPropertyChanged(nameof(WarningIconVisibility));
+			OnPropertyChanged(nameof(WarningIconTextTooltip));
+			OnPropertyChanged(nameof(WarningIconTooltipEnabled));
 		}
 
 		private string? _errorMessage = null;
@@ -166,6 +177,7 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 					return;
 				_errorMessage = value;
 				OnPropertyChanged();
+				OnPropertyChanged(nameof(StatusMessage));
 			}
 		}
 
@@ -191,29 +203,11 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 		const float SoftLabelOpacity = 0.3f;
 
 		[LocalizedProp]
-		public string StatusMessage => ShowUpdateNow ? UpdateNowMessageParts[0] : StatusMessageConverter.GetStatusMessage(State, ErrorState, _showingResults, ErrorMessage);
-
-		[LocalizedProp]
-		public string StatusMessageSuffix => ShowUpdateNow ? UpdateNowMessageParts[1] : "";
+		public string StatusMessage => StatusMessageConverter.GetStatusMessage(State, ErrorState, _showingResults, ErrorMessage);
 
 		// an empty hyperlink is neither visible nor clickable
 		[LocalizedProp]
-		public string UpdateNowText => ShowUpdateNow ? LocUtil.Get("BobsBuddyStatusMessage_UpdateNow") : "";
-
-		private bool ShowUpdateNow => ErrorState == BobsBuddyErrorState.UpdateRequired && IsUpdateDownloaded;
-
-		// the text around the {1} placeholder, which the hyperlink takes the place of
-		private static string[] UpdateNowMessageParts
-		{
-			get
-			{
-				var version = Remote.Config.Data?.BobsBuddy?.MinRequiredVersion ?? "";
-				var parts = LocUtil.Get("BobsBuddyStatusMessage_UpdateRequiredUpdateNow").Split(new[] { "{1}" }, 2, StringSplitOptions.None);
-				return new[] { string.Format(parts[0], version), parts.Length > 1 ? string.Format(parts[1], version) : "" };
-			}
-		}
-
-private static bool IsUpdateDownloaded => false;
+		public string UpdateNowText => _updateRequired ? " " + LocUtil.Get("BobsBuddyStatusMessage_UpdateNow") : "";
 
 		public Visibility WarningIconVisibility => ErrorState == BobsBuddyErrorState.None && WarningState == BobsBuddyWarningState.None ? Visibility.Collapsed : Visibility.Visible;
 
@@ -229,8 +223,7 @@ private static bool IsUpdateDownloaded => false;
 					case BobsBuddyWarningState.DataQuality:
 						return LocUtil.Get("BobsBuddyWarningTooltip_DataQuality");
 					case BobsBuddyWarningState.UpdateAvailable:
-						var version = Remote.Config.Data?.BobsBuddy?.MinRecommendedVersion ?? "";
-						return string.Format(LocUtil.Get("BobsBuddyWarningTooltip_UpdateAvailable"), version);
+						return LocUtil.Get("BobsBuddyWarningTooltip_UpdateAvailable");
 					default:
 						return null;
 				}
@@ -515,8 +508,6 @@ private static bool IsUpdateDownloaded => false;
 			BobsBuddyInvoker.ClearLastCombat();
 			OnPropertyChanged(nameof(RerunVisibility));
 			ClearErrorState();
-			if(BobsBuddyInvoker.IsUpdateRequired)
-				ErrorState = BobsBuddyErrorState.UpdateRequired;
 			ShowResults(false);
 			ShowPercentagesHideSpinners();
 			OnPropertyChanged(nameof(StatusMessage));
@@ -639,8 +630,8 @@ private static bool IsUpdateDownloaded => false;
 
 		private void ClearErrorState()
 		{
-			if(ErrorState != BobsBuddyErrorState.UpdateRequired)
-				ErrorState = BobsBuddyErrorState.None;
+			ErrorState = BobsBuddyErrorState.None;
+			ErrorMessage = null;
 		}
 
 		[NotifyPropertyChangedInvocator]
@@ -725,7 +716,7 @@ private static bool IsUpdateDownloaded => false;
 
 		private void UpdateNow_Click(object sender, RoutedEventArgs e)
 		{
-			Core.RestartApplication();
+			Helper.TryOpenUrl("https://github.com/hyc3z/Battlegrounds-Tracker/releases");
 		}
 
 		private void Question_Click(object sender, RoutedEventArgs e)

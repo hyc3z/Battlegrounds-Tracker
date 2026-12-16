@@ -30,6 +30,12 @@ namespace Hearthstone_Deck_Tracker.FlyoutControls.Options.Overlay
 		public OverlayBattlegrounds()
 		{
 			InitializeComponent();
+			Loaded += (_, _) =>
+			{
+				Remote.Config.Loaded += UpdateDisabledState;
+				UpdateDisabledState(Remote.Config.Data);
+			};
+			Unloaded += (_, _) => Remote.Config.Loaded -= UpdateDisabledState;
 		}
 
 		public event PropertyChangedEventHandler? PropertyChanged;
@@ -113,24 +119,14 @@ namespace Hearthstone_Deck_Tracker.FlyoutControls.Options.Overlay
 			_initialized = true;
 		}
 
-		internal void UpdateDisabledState()
+		private void UpdateDisabledState(RemoteData.Config? config)
 		{
-			var enabled = true;
-			if(Remote.Config.Data?.BobsBuddy?.Disabled ?? false)
-			{
-				TextBobsBuddyDisabled.Text = "Temporarily Disabled";
-				enabled = false;
-			}
-			else
-			{
-				var verStr = Remote.Config.Data?.BobsBuddy?.MinRequiredVersion;
-				if(Version.TryParse(verStr, out var requiredVersion) && requiredVersion > BobsBuddyInvoker.UpstreamHdtVersion)
-				{
-					TextBobsBuddyDisabled.Text = $"需要同步 HDT v{requiredVersion} 或更高版本";
-					enabled = false;
-				}
-			}
-			TextBobsBuddyDisabled.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+			var buddy = config?.BobsBuddy;
+			var message = buddy?.Disabled == true ? "战斗模拟暂时不可用"
+				: BobsBuddyCompatibility.RequiresUpdate(buddy?.MinRequiredVersion)
+					? "请更新 Battlegrounds Tracker 以继续使用战斗模拟" : "";
+			TextBobsBuddyDisabled.Text = message;
+			TextBobsBuddyDisabled.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 		}
 
 		// the meta snapshot only ever shows in the guides panel of the pre-lobby browser

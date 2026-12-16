@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\BattlegroundsTracker\BobsBuddy\BobsBuddyCompatibility.cs" Link="BobsBuddyCompatibility.cs" />
+    <Reference Include="BobsBuddy" HintPath="..\..\lib\BobsBuddy.dll" />
+    <Reference Include="BobsBuddy.Common" HintPath="..\..\lib\BobsBuddy.Common.dll" />
+    <Reference Include="HearthDb" HintPath="..\..\lib\HearthDb.dll" />
+  </ItemGroup>
+</Project>
