@@ -62,8 +62,15 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
+      - name: Build simulator checks with the pinned .NET 8 SDK
+        run: |
+          # The runner's default dotnet CLI can be newer than the SDK in MSBuildSDKsPath.
+          $env:MSBuildEnableWorkloadResolver = "false"
+          $msbuild = Join-Path (Split-Path $env:MSBuildSDKsPath -Parent) "MSBuild.dll"
+          dotnet $msbuild tests/BobsBuddyCompatibility/BobsBuddyCompatibility.csproj /restore /p:Configuration=Release /nologo /v:minimal
+
       - name: Check simulator compatibility and combat results
-        run: dotnet run --project tests/BobsBuddyCompatibility -c Release
+        run: .\tests\BobsBuddyCompatibility\bin\Release\net472\BobsBuddyCompatibility.exe
 
       - name: Build and package
         run: |
