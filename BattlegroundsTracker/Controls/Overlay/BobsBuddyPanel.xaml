@@ -185,7 +185,7 @@
                             </StackPanel>
                             <TextBlock MinHeight="20" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Background="Transparent" Foreground="White" FontSize="14" Margin="52,0" TextWrapping="Wrap">
-                                   <Run Text="{Binding StatusMessage, Mode=OneWay}"/><Hyperlink Foreground="White" FontWeight="Bold" Click="UpdateNow_Click" ToolTip="查看 Battlegrounds Tracker 发布版本"><Run Text="{Binding UpdateNowText, Mode=OneWay}"/></Hyperlink>
+                                   <Run Text="{Binding StatusMessage, Mode=OneWay}" Foreground="{Binding StatusForeground, Mode=OneWay}"/><Hyperlink Foreground="White" FontWeight="Bold" Click="UpdateNow_Click" ToolTip="查看 Battlegrounds Tracker 发布版本"><Run Text="{Binding UpdateNowText, Mode=OneWay}"/></Hyperlink>
                             </TextBlock>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0"
                                         Visibility="{Binding RerunVisibility}">
@@ -220,7 +220,7 @@
                                         </Rectangle.Fill>
                                         <Rectangle.ToolTip>
                                             <ToolTip>
-                                                <TextBlock Text="用当前阵容重跑上一轮对手" />
+                                                <TextBlock Text="用当前阵容对战上轮对手，比较与上轮模拟胜率的差值" />
                                             </ToolTip>
                                         </Rectangle.ToolTip>
                                     </Rectangle>

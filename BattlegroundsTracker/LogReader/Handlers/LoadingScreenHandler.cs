@@ -51,6 +51,8 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				if(Core.Game.IsChinaModuleActive)
 				{
 					BattlegroundsAutomationController.OnReconnect();
+					// The client may crash before it sends another CREATE_GAME.
+					Core.Game.DetachBattlegroundsHistory(reconnectInPlace: true);
 					Core.Game.PowerLog.Clear();
 					Core.Game.Entities.Clear();
 					return;
@@ -58,9 +60,13 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				gameState.Reset();
 				gameState.GameHandler?.HandleGameStart(logLine.Time);
 			}
-			else if(logLine.LineContent.Contains("MulliganManager.HandleGameStart")
-			        && logLine.LineContent.Contains("IsPastBeginPhase()=True"))
+			else if(logLine.LineContent.Contains("MulliganManager.HandleGameStart"))
 			{
+				var inProgress = logLine.LineContent.Contains("IsPastBeginPhase()=True");
+				if(inProgress || logLine.LineContent.Contains("IsPastBeginPhase()=False"))
+					Core.Game.OnBattlegroundsJoin(inProgress);
+				if(!inProgress)
+					return;
 				// Joined after the mulligan: the beginning of the game was never logged, so this is
 				// a reconnect rather than a new game.
 				BobsBuddyInvoker.OnGameReconnect();

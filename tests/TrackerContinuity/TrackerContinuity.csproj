@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\BattlegroundsTracker\BobsBuddy\CombatRerun.cs" Link="CombatRerun.cs" />
+    <Compile Include="..\..\BattlegroundsTracker\Hearthstone\BattlegroundsReconnect.cs" Link="BattlegroundsReconnect.cs" />
+  </ItemGroup>
+</Project>

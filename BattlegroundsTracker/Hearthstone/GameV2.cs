@@ -34,7 +34,7 @@ using HSReplay.Requests;
 
 namespace Hearthstone_Deck_Tracker.Hearthstone
 {
-	public class GameV2 : IGame
+	public partial class GameV2 : IGame
 	{
 		public readonly List<long> IgnoredArenaDecks = new();
 		private GameMode _currentGameMode = GameMode.None;
@@ -45,8 +45,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 		private BattlegroundRatingInfo? _battlegroundsRatingInfo;
 		private MercenariesRatingInfo? _mercenariesRatingInfo;
 		private ArenaRatingInfo? _arenaRatingInfo;
-		private BattlegroundsBoardState? _battlegroundsBoardState;
-		private BattlegroundsDeityState? _battlegroundsDeityState;
+		private BattlegroundsBoardState _battlegroundsBoardState;
+		private BattlegroundsDeityState _battlegroundsDeityState;
 		public BattlegroundsDuosBoardState? BattlegroundsDuosBoardState { get; set; }
 		private Dictionary<int, Dictionary<int, int>> _battlegroundsHeroLatestTavernUpTurn;
 		private Dictionary<int, Dictionary<int, int>> _battlegroundsHeroTriplesByTier;
@@ -359,6 +359,7 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			if(!_matchInfoCacheInvalid)
 				return;
 
+			var connection = CurrentGameStats;
 			MatchInfo? matchInfo = null;
 			for(var i = 0; i <= 30; i++)
 			{
@@ -368,6 +369,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 					await Task.Delay(1000);
 				}
 
+				if(!ReferenceEquals(connection, CurrentGameStats))
+					return;
 				matchInfo = HearthMirror.Reflection.Client.GetMatchInfo();
 				if(matchInfo == null)
 					continue;
@@ -408,20 +411,35 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			Opponent.Name = GetName(matchInfo.OpposingPlayer);
 			Player.Id = matchInfo.LocalPlayer.Id;
 			Opponent.Id = matchInfo.OpposingPlayer.Id;
+			if(IsBattlegroundsMatch)
+				BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
 			Log.Info($"{Player.Name} [PlayerId={Player.Id}] vs {Opponent.Name} [PlayerId={Opponent.Id}]");
 		}
 
 		internal async void CacheGameType()
 		{
+			var connection = CurrentGameStats;
+			var delayed = false;
 			GameType gameType;
 			while((gameType = (GameType)HearthMirror.Reflection.Client.GetGameType()) == GameType.GT_UNKNOWN)
+			{
+				delayed = true;
 				await Task.Delay(1000);
+				if(!ReferenceEquals(connection, CurrentGameStats) || IsInMenu)
+					return;
+			}
 
 			if(!_gameTypeDuosCorrectionCheckCompleted)  // Do not let a late mirror overwrite a bg game type already corrected by TryCorrectMisreadSoloGameType.
 				_currentGameType = gameType;
 
 			// both live on GameMgr, so the format is readable in the same window the game type was
 			_currentFormatType = (FormatType)HearthMirror.Reflection.Client.GetFormat();
+			if(IsBattlegroundsMatch)
+			{
+				BattlegroundsGlobalStatsViewModel.ScheduleUpdate();
+				if(delayed && IsRunning && !IsInMenu)
+					Core.Overlay.UpdateBattlegroundsSessionVisibility();
+			}
 		}
 
 		internal void CacheSpectator() => _spectator = HearthMirror.Reflection.Client.IsSpectating();
@@ -455,6 +473,7 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 		public void Reset(bool resetStats = true, bool updateUI = true)
 		{
 			Log.Info("-------- Reset ---------");
+			DetachBattlegroundsHistory();
 			GameTime.Reset();
 			Player.Reset();
 			Opponent.Reset();
@@ -477,8 +496,8 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			if(!IsInMenu && resetStats)
 				CurrentGameStats = new GameStats(GameResult.None, "", "") {PlayerName = "", OpponentName = "", Region = CurrentRegion};
 			PowerLog.Clear();
-			_battlegroundsBoardState?.Reset();
-			_battlegroundsDeityState?.Reset();
+			_battlegroundsBoardState = new BattlegroundsBoardState(this);
+			_battlegroundsDeityState = new BattlegroundsDeityState(this);
 			if(!IsChinaModuleActive)
 				_battlegroundsGlobalStatsViewModel?.Reset();
 			BattlegroundsDuosBoardState = null;
@@ -492,7 +511,7 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			Metrics = new GameMetrics();
 			MulliganCardStats = null;
 
-			if(Core._game != null && Core.Overlay != null && updateUI)
+			if(updateUI && Core._game != null && Core.Overlay != null)
 			{
 				Core.UpdatePlayerCards(true);
 				Core.UpdateOpponentCards(true);

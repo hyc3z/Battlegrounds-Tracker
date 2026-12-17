@@ -53,7 +53,12 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 			// Preserve explicitly logged free actions and empty balances without a spurious event.
 			if(value != prevValue || (!known && tag is GameTag.COST or GameTag.BACON_OVERRIDE_BG_COST
 				or GameTag.RESOURCES or GameTag.BACON_ALT_TAVERN_COIN or GameTag.BACON_ALT_TAVERN_COIN_USED
-				or GameTag.BACON_FREE_REFRESH_COUNT or GameTag.BACON_PLAYER_EXTRA_GOLD_NEXT_TURN))
+				or GameTag.BACON_FREE_REFRESH_COUNT or GameTag.BACON_PLAYER_EXTRA_GOLD_NEXT_TURN
+				or GameTag.TAVERN_SPELL_ATTACK_INCREASE or GameTag.TAVERN_SPELL_HEALTH_INCREASE
+				or GameTag.BACON_BLOODGEMBUFFATKVALUE or GameTag.BACON_BLOODGEMBUFFHEALTHVALUE
+				or GameTag.BACON_ELEMENTAL_BUFFATKVALUE or GameTag.BACON_ELEMENTAL_BUFFHEALTHVALUE
+				or GameTag.BACON_PIRATE_BUFFATKVALUE or GameTag.BACON_PIRATE_BUFFHEALTHVALUE
+				or (GameTag)3148 or (GameTag)4468 or (GameTag)4469))
 				entity.SetTag(tag, value);
 			return value != prevValue;
 		}

@@ -130,6 +130,10 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 	};
 
 	private int _updateQueued;
+	internal BattlegroundsBuffHistory<BuffSnapshot> History { get; private set; } = new();
+
+	// The overlay can be hidden/reset independently of the match.
+	internal void StartConnection() => History = new();
 
 	public ObservableCollection<BattlegroundsBuffItemViewModel> Buffs { get; } = new();
 
@@ -222,7 +226,13 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 			return;
 		}
 
+		game.TryRestoreBattlegroundsHistory();
 		var desired = BuildSnapshots(game, isZh: true);
+		foreach(var row in History.Missing)
+		{
+			if(desired.All(x => x.Key != row.Key))
+				desired.Add(new BuffSnapshot(row.Key, row.Name + "（断线前）", row.ValueText, row.Brush, row.CardId));
+		}
 		ApplySnapshots(desired);
 	}
 
@@ -273,7 +283,7 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 		OnPropertyChanged(nameof(ItemsVisibility));
 	}
 
-	private static List<BuffSnapshot> BuildSnapshots(GameV2 game, bool isZh)
+	private List<BuffSnapshot> BuildSnapshots(GameV2 game, bool isZh)
 	{
 		var result = new List<BuffSnapshot>();
 		var playerEntity = game.PlayerEntity;
@@ -494,6 +504,54 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 			result.Add(new BuffSnapshot("free_refresh", isZh ? "免费刷新" : "Free Refreshes", freeRefreshes.ToString(), BattlegroundsBuffItemViewModel.ResourceGoldBrush, NonCollectible.Neutral.RefreshingAnomaly));
 		}
 
+		// Some rows combine permanent stats with a turn/combat effect. Only save
+		// the permanent part for the next reconnect, never the displayed total.
+		foreach(var row in result)
+		{
+			if(row.Key is not ("beast_bonus" or "pirate_bonus" or "tavern_spell"))
+				History.Observe(row.Key, row);
+		}
+
+		void RememberStats(string key, int attack, int health, bool bothTagsPresent)
+		{
+			if(attack == 0 && health == 0)
+			{
+				if(bothTagsPresent)
+					History.Remove(key);
+				return;
+			}
+			var index = result.FindIndex(x => x.Key == key);
+			if(index >= 0)
+			{
+				var row = result[index];
+				History.Observe(key, new BuffSnapshot(key, row.Name, FormatSignedStats(attack, health), SelectStatBrush(attack, health), row.CardId));
+			}
+		}
+
+		bool HasBoth(GameTag attack, GameTag health) => playerEntity.Tags.ContainsKey(attack) && playerEntity.Tags.ContainsKey(health);
+		bool HasStats(Entity? enchant) => enchant != null && enchant.Tags.ContainsKey(GameTag.TAG_SCRIPT_DATA_NUM_1)
+			&& enchant.Tags.ContainsKey(GameTag.TAG_SCRIPT_DATA_NUM_2);
+		var hasTempSpell = tempSpellAtk != 0 || tempSpellHp != 0;
+		RememberStats("tavern_spell",
+			hasTempSpell ? permSpell?.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_1) ?? 0 : spellAtk,
+			hasTempSpell ? permSpell?.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_2) ?? 0 : spellHp,
+			HasStats(permSpell) || !hasTempSpell && HasBoth(GameTag.TAVERN_SPELL_ATTACK_INCREASE, GameTag.TAVERN_SPELL_HEALTH_INCREASE));
+		RememberStats("beast_bonus", goldrinnBlessing?.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_1) ?? 0,
+			goldrinnBlessing?.GetTag(GameTag.TAG_SCRIPT_DATA_NUM_2) ?? 0, HasStats(goldrinnBlessing));
+		RememberStats("pirate_bonus", pirateAtk - cruiseAtk, pirateHp,
+			HasBoth(GameTag.BACON_PIRATE_BUFFATKVALUE, GameTag.BACON_PIRATE_BUFFHEALTHVALUE));
+
+		// A confirmed zero is an update too. Missing tags during CREATE_GAME are not.
+		if(gemAtkBonus == 0 && gemHpBonus == 0 && (HasStats(bloodGemEnchant)
+			|| HasBoth(GameTag.BACON_BLOODGEMBUFFATKVALUE, GameTag.BACON_BLOODGEMBUFFHEALTHVALUE)))
+			History.Remove("blood_gem");
+		if(elemExtraAtk == 0 && elemExtraHp == 0 && HasBoth(GameTag.BACON_ELEMENTAL_BUFFATKVALUE, GameTag.BACON_ELEMENTAL_BUFFHEALTHVALUE))
+			History.Remove("elemental_extra");
+		if(volAtk == 0 && volHp == 0 && (HasStats(volumizerEnchant) || HasBoth(BaconVolumizerAttackBuffTag, BaconVolumizerHealthBuffTag)))
+			History.Remove("volumizer");
+		if(maxGold <= 10 && playerEntity.Tags.ContainsKey(BaconMaxGoldTag))
+			History.Remove("max_gold");
+
 		return result;
 	}
 
@@ -564,7 +622,7 @@ public class BattlegroundsGlobalStatsViewModel : ViewModel
 		return !string.IsNullOrWhiteSpace(name) ? name! : fallback;
 	}
 
-	private readonly struct BuffSnapshot
+	internal readonly struct BuffSnapshot
 	{
 		public BuffSnapshot(string key, string name, string valueText, SolidColorBrush brush, string? cardId)
 		{

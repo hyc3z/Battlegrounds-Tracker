@@ -87,9 +87,11 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			return LastKnownDeity.TryGetValue(entity.GetTag(GameTag.PLAYER_ID), out var state) ? state : null;
 		}
 
-		public void Reset()
+		internal void RestoreMissing(BattlegroundsDeityState previous)
 		{
-			LastKnownDeity.Clear();
+			foreach(var pair in previous.LastKnownDeity)
+				if(!LastKnownDeity.ContainsKey(pair.Key))
+					LastKnownDeity.Add(pair.Key, pair.Value);
 		}
 	}
 }

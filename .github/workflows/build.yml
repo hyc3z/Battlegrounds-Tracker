@@ -72,6 +72,14 @@ jobs:
       - name: Check simulator compatibility and combat results
         run: .\tests\BobsBuddyCompatibility\bin\Release\net472\BobsBuddyCompatibility.exe
 
+      - name: Check combat comparisons and reconnect recovery
+        run: |
+          $env:MSBuildEnableWorkloadResolver = "false"
+          $msbuild = Join-Path (Split-Path $env:MSBuildSDKsPath -Parent) "MSBuild.dll"
+          dotnet $msbuild tests/TrackerContinuity/TrackerContinuity.csproj /restore /p:Configuration=Release /nologo /v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\tests\TrackerContinuity\bin\Release\net472\TrackerContinuity.exe
+
       - name: Build and package
         run: |
           if ($env:GITHUB_REF_TYPE -eq "tag") {

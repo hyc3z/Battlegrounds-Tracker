@@ -100,11 +100,23 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		// opponent, which is what the "re-run" button simulates against the current player board.
 		private static BobsBuddyInvoker? _lastCombat;
 
+		// A panel reset may happen while Hearthstone restarts. Keep only the latest
+		// snapshot inactive until both the match and the exact turn are verified.
+		private static BobsBuddyInvoker? _savedCombat;
+		private uint _snapshotHandle;
+		private readonly Guid _gameId;
+		private int _simulationRevision;
+		private bool _simulating;
 		private bool _isRerunning;
 
 		internal static bool CanRerunLastCombat =>
 			_lastCombat != null
 			&& _lastCombat._input != null
+			&& !_lastCombat._simulating
+			&& _lastCombat._gameId == _lastCombat._game.CurrentGameStats?.GameId
+			&& (_lastCombat._snapshotHandle == 0 || _lastCombat._snapshotHandle == _lastCombat._game.MetaData.ServerInfo?.GameHandle)
+			&& !_lastCombat._game.IsInMenu
+			&& _lastCombat._turn + 1 == _lastCombat._game.GetTurnNumber()
 			&& _lastCombat.State is BobsBuddyState.Shopping or BobsBuddyState.ShoppingAfterPartial
 			&& !_lastCombat._game.IsBattlegroundsCombatPhase
 			&& !_lastCombat._game.IsBattlegroundsDuosMatch
@@ -113,6 +125,55 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		internal static Task RerunLastCombatAsync() => _lastCombat?.RerunAsync() ?? Task.CompletedTask;
 
 		internal static void ClearLastCombat() => _lastCombat = null;
+
+		internal static void ForgetLastCombat()
+		{
+			_lastCombat = null;
+			_savedCombat = null;
+		}
+
+		internal static void TryRestoreLastCombat()
+		{
+			var game = Core.Game;
+			var saved = _savedCombat;
+			if(saved?._input == null || game.CurrentGameStats == null || game.IsInMenu
+				|| (saved == _lastCombat && saved._gameId == game.CurrentGameStats.GameId)
+				|| !game.IsBattlegroundsMatch || game.IsBattlegroundsDuosMatch || game.IsBattlegroundsCombatPhase
+				|| !CombatRerun.CanRestore(game.IsVerifiedBattlegroundsReconnect, saved._snapshotHandle,
+					game.MetaData.ServerInfo?.GameHandle ?? 0, saved._turn, game.GetTurnNumber()))
+				return;
+
+			// Verification and the first shopping event can arrive in either order.
+			// Bind the input to the new local GameId; never revive the old invoker's async work.
+			// NUM_TURNS_IN_PLAY can arrive before the player's identity. Only reconstruct
+			// a missed shopping event once the local player's turn is unambiguous.
+			var shopping = game.SetupDone && game.PlayerEntity?.IsCurrentPlayer == true
+				&& game.GameEntity?.GetTag(GameTag.STEP) > (int)Step.BEGIN_MULLIGAN
+				&& game.GameEntity?.GetTag(GameTag.STATE) != (int)HearthDb.Enums.State.COMPLETE;
+			var current = GetInstance(game.CurrentGameStats.GameId, saved._turn, shopping);
+			if(current == null || current == _lastCombat
+				|| (current._input != null && current != saved) || !current.ShouldRun())
+				return;
+			if(shopping && current.State == BobsBuddyState.Initial)
+				current.State = BobsBuddyState.Shopping;
+			if(current.State != BobsBuddyState.Shopping)
+				return;
+
+			current._input = saved._input;
+			current._turn = saved._turn;
+			current._snapshotHandle = saved._snapshotHandle;
+			current.Output = saved.UsableOutput;
+			_lastCombat = _savedCombat = current;
+			BobsBuddyDisplay.SetState(current.State);
+			if(current.Output is { } result)
+				BobsBuddyDisplay.ShowCompletedSimulation(result.winRate, result.tieRate, result.lossRate,
+					result.theirDeathRate, result.myDeathRate, result.damageResults.ToList());
+		}
+
+		private static bool HasEnoughData(Output result) =>
+			CombatRerun.HasEnoughData(result.winRate, result.simulationCount, result.myExitCondition == Simulator.ExitConditions.Time);
+
+		private Output? UsableOutput => ErrorState == BobsBuddyErrorState.None && Output != null && HasEnoughData(Output) ? Output : null;
 
 		internal static string? GetLastCombatSummary(Guid? expectedGame, int expectedTurn)
 		{
@@ -149,11 +210,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			{
 				Log.Debug("New GameId. Clearing instances...");
 				_instances.Clear();
-				var isReconnect = Core.Game.IsChinaModuleActive
-					|| (Core.Game.CurrentGameStats?.IsReconnect ?? false)
-					|| (_lastCombat != null && !Core.Game.IsInMenu && (turn == 0 || turn == _lastCombat._turn));
-				if(!isReconnect)
-					_lastCombat = null;
+				ClearLastCombat();
 			}
 			_currentGameId = gameId;
 
@@ -177,6 +234,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		private BobsBuddyInvoker(string key)
 		{
 			_game = Core.Game;
+			_gameId = _currentGameId;
 			_instanceKey = key;
 			_reconnectCounterAtSnapshot = _reconnectCounter;
 		}
@@ -284,7 +342,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				BobsBuddyDisplay.RefreshRerunVisibility();
 				DebugLog($"{_instanceKey} Waiting for state changes...");
 				await Task.Delay(StateChangeDelay);
-				if(State != BobsBuddyState.Combat)
+				if(State != BobsBuddyState.Combat || _game.CurrentGameStats?.GameId != _gameId || _game.IsInMenu)
 				{
 					DebugLog($"{_instanceKey} no longer in combat: State={State}. Exiting");
 					return;
@@ -357,10 +415,35 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 
 		private async Task RunAndDisplaySimulationAsync()
 		{
+			var revision = ++_simulationRevision;
+			_simulating = true;
+			try
+			{
+				await RunAndDisplaySimulationAsync(revision);
+			}
+			finally
+			{
+				if(revision == _simulationRevision)
+				{
+					_simulating = false;
+					if(_lastCombat == this)
+						BobsBuddyDisplay.RefreshRerunVisibility();
+				}
+			}
+		}
+
+		private bool IsCurrentSimulation(int revision) =>
+			revision == _simulationRevision && _game.CurrentGameStats?.GameId == _gameId && !_game.IsInMenu
+			&& (_input?.isDuos == true || _lastCombat == this || State == BobsBuddyState.GameOver);
+
+		private async Task RunAndDisplaySimulationAsync(int revision)
+		{
+			if(!IsCurrentSimulation(revision))
+				return;
 			DebugLog("Running simulation...");
 			BobsBuddyDisplay.HidePercentagesShowSpinners();
 			var start = DateTime.Now;
-			var result = await RunSimulation();
+			var result = await RunSimulation(revision);
 			if(result == null || _input == null)
 			{
 				DebugLog("Simulation returned no result. Exiting.");
@@ -372,7 +455,9 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			if(remainingSpinTime > 0)
 				await Task.Delay(remainingSpinTime);
 
-			if(result.simulationCount <= 500 && result.myExitCondition == Simulator.ExitConditions.Time)
+			if(!IsCurrentSimulation(revision))
+				return;
+			if(!HasEnoughData(result))
 			{
 				DebugLog("Could not perform enough simulations. Displaying error state and exiting.");
 				ErrorState = BobsBuddyErrorState.NotEnoughData;
@@ -417,9 +502,10 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				if(!ShouldRun())
 					return;
 				DebugLog(_instanceKey);
-				if(State == BobsBuddyState.Shopping || State == BobsBuddyState.ShoppingAfterPartial)
+				if(!isGameOver && State is BobsBuddyState.Shopping or BobsBuddyState.ShoppingAfterPartial)
 				{
 					DebugLog($"{_instanceKey} already in shopping state. Exiting");
+					TryRestoreLastCombat();
 					BobsBuddyDisplay.RefreshRerunVisibility();
 					return;
 				}
@@ -430,6 +516,8 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 					await FlushAndUpdateObservedAutoAssemblerDeathrattlesAsync();
 				if(CurrentCombatHasPendingCrabObservations)
 					await FlushAndUpdateObservedCrabDeathrattlesAsync();
+				if(_game.CurrentGameStats?.GameId != _gameId)
+					return;
 
 				if(isGameOver)
 				{
@@ -445,21 +533,16 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 					State = wasPreviousStateParcial ? BobsBuddyState.ShoppingAfterPartial : BobsBuddyState.Shopping;
 				}
 
-				if(_input != null && !_game.IsBattlegroundsDuosMatch)
-					_lastCombat = this;
-				else if(_lastCombat != null && _lastCombat != this && _lastCombat._input != null)
+				if(isGameOver)
+					ClearLastCombat();
+				else if(!_game.IsBattlegroundsDuosMatch && _input == null)
 				{
-					// A reconnect created a fresh invoker with no snapshot; keep the last combat's
-					// state in sync so the rerun button stays usable during shopping and hides on game over.
-					if(isGameOver && _lastCombat.State != BobsBuddyState.Initial)
-						_lastCombat.State = _lastCombat.State == BobsBuddyState.CombatPartial
-							? BobsBuddyState.GameOverAfterPartial
-							: BobsBuddyState.GameOver;
-					else if(!isGameOver && _lastCombat.State is BobsBuddyState.Combat or BobsBuddyState.CombatPartial)
-						_lastCombat.State = _lastCombat.State == BobsBuddyState.CombatPartial
-							? BobsBuddyState.ShoppingAfterPartial
-							: BobsBuddyState.Shopping;
+					TryRestoreLastCombat();
+					if(_input != null)
+						return;
 				}
+				else if(!_game.IsBattlegroundsDuosMatch)
+					_lastCombat = this;
 
 				if(HasErrorState())
 				{
@@ -490,10 +573,14 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 		internal async Task RerunAsync()
 		{
 			var input = _input;
-			if(_isRerunning || input == null || _game.IsBattlegroundsDuosMatch || _game.IsBattlegroundsCombatPhase || !ShouldRun())
+			if(_isRerunning || input == null || !CanRerunLastCombat || _lastCombat != this || !ShouldRun())
 				return;
-			if(State is not (BobsBuddyState.Shopping or BobsBuddyState.ShoppingAfterPartial))
-				return;
+
+			// Manual simulations only update the panel. Output remains the original
+			// combat's final estimate, including automatic re-runs for revealed cards.
+			var baseline = UsableOutput?.winRate;
+			var reconnect = _reconnectCounter;
+			bool StillCurrent() => _lastCombat == this && reconnect == _reconnectCounter && CanRerunLastCombat;
 
 			_isRerunning = true;
 			var previousErrorState = ErrorState;
@@ -543,9 +630,11 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				BobsBuddyDisplay.HidePercentagesShowSpinners();
 
 				var result = await new SimulationRunner().SimulateMultiThreaded(rerunInput, Iterations, ThreadCount, timeAlloted);
-				if(result == null)
+				if(!StillCurrent())
+					return;
+				if(result == null || !HasEnoughData(result))
 				{
-					BobsBuddyDisplay.ShowPercentagesHideSpinners();
+					BobsBuddyDisplay.ShowRerunFailure();
 					return;
 				}
 
@@ -556,14 +645,16 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 					result.lossRate,
 					result.theirDeathRate,
 					result.myDeathRate,
-					result.damageResults.ToList()
+					result.damageResults.ToList(),
+					CombatRerun.Compare(baseline, result.winRate)
 				);
 			}
 			catch(Exception e)
 			{
 				DebugLog(e.ToString());
 				Log.Error(e);
-				BobsBuddyDisplay.ShowPercentagesHideSpinners();
+				if(StillCurrent())
+					BobsBuddyDisplay.ShowRerunFailure();
 			}
 			finally
 			{
@@ -1242,7 +1333,11 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			_input = input;
 			_turn = turn;
 			if(!_game.IsBattlegroundsDuosMatch)
+			{
+				_snapshotHandle = _game.MetaData.ServerInfo?.GameHandle ?? 0;
+				_savedCombat = _snapshotHandle != 0 ? this : null;
 				_lastCombat = this;
+			}
 
 			// Flag checking it's possible to summon Malorne during combat (to optimize redundantly checking in TagChangeAction).
 			CurrentCombatMayHaveOpponentMalorne = input.Anomaly?.CardID == NonCollectible.Neutral.BringInTheBuddies;
@@ -2141,7 +2236,7 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				.Where(x => x.IsAttachedTo(entityId) && (x.IsInPlay || x.IsInSetAside || x.IsInGraveyard))
 				.Select(x => x.Clone());
 
-		private async Task<Output?> RunSimulation()
+		private async Task<Output?> RunSimulation(int revision)
 		{
 			DebugLog("Running simulations...");
 			if(_input == null)
@@ -2313,7 +2408,10 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 				{
 					timeAlloted = MaxTimeForComplexBoards;
 				}
-				Output = await new SimulationRunner().SimulateMultiThreaded(_input, Iterations, ThreadCount, timeAlloted);
+				var output = await new SimulationRunner().SimulateMultiThreaded(_input, Iterations, ThreadCount, timeAlloted);
+				if(!IsCurrentSimulation(revision))
+					return null;
+				Output = output;
 				DoNotReport = false;
 
 				// Simulation completed without an unsupported interaction, any previously deferred unsupported
@@ -2336,6 +2434,8 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			}
 			catch(AggregateException aggregateEx)
 			{
+				if(!IsCurrentSimulation(revision))
+					return null;
 				if(aggregateEx.InnerExceptions.FirstOrDefault(x => x is UnsupportedInteractionException) is not UnsupportedInteractionException ex)
 					throw;
 				DebugLog($"Unsupported interaction: {ex.Entity?.ToString()}: {ex.Message}");
@@ -2353,6 +2453,8 @@ namespace Hearthstone_Deck_Tracker.BobsBuddy
 			}
 			catch(Exception e)
 			{
+				if(!IsCurrentSimulation(revision))
+					return null;
 				DebugLog(e.ToString());
 				Log.Error(e);
 				if(ReportErrors)

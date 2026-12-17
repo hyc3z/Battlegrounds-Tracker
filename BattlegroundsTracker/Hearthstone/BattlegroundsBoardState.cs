@@ -41,9 +41,11 @@ namespace Hearthstone_Deck_Tracker.Hearthstone
 			return LastKnownBoardState.TryGetValue(entity.GetTag(GameTag.PLAYER_ID), out var state) ? state : null;
 		}
 
-		public void Reset()
+		internal void RestoreMissing(BattlegroundsBoardState previous)
 		{
-			LastKnownBoardState.Clear();
+			foreach(var pair in previous.LastKnownBoardState)
+				if(!LastKnownBoardState.ContainsKey(pair.Key))
+					LastKnownBoardState.Add(pair.Key, pair.Value);
 		}
 	}
 }
