@@ -29,12 +29,9 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 		{
 			if(!game.Entities.ContainsKey(id))
 				game.Entities.Add(id, new Entity(id));
-			var prevValue = game.Entities[id].GetTag(tag);
-			if(value == prevValue)
-				return;
-
 			var entity = game.Entities[id];
-			entity.SetTag(tag, value);
+			if(!UpdateTag(entity, tag, value, out var prevValue))
+				return;
 
 			if(isCreationTag)
 			{
@@ -49,6 +46,19 @@ namespace Hearthstone_Deck_Tracker.LogReader.Handlers
 				_tagChangeActions.FindAction(tag, game, gameState, id, value, prevValue)?.Invoke();
 		}
 		
+
+		internal static bool UpdateTag(Entity entity, GameTag tag, int value, out int prevValue)
+		{
+			var known = entity.Tags.TryGetValue(tag, out prevValue);
+			// Preserve explicit zeroes for reconnect recovery without dispatching a change.
+			if(value != prevValue || (!known && tag is GameTag.TAVERN_SPELL_ATTACK_INCREASE or GameTag.TAVERN_SPELL_HEALTH_INCREASE
+				or GameTag.BACON_BLOODGEMBUFFATKVALUE or GameTag.BACON_BLOODGEMBUFFHEALTHVALUE
+				or GameTag.BACON_ELEMENTAL_BUFFATKVALUE or GameTag.BACON_ELEMENTAL_BUFFHEALTHVALUE
+				or GameTag.BACON_PIRATE_BUFFATKVALUE or GameTag.BACON_PIRATE_BUFFHEALTHVALUE
+				or (GameTag)3148 or (GameTag)4468 or (GameTag)4469))
+				entity.SetTag(tag, value);
+			return value != prevValue;
+		}
 
 		public void InvokeQueuedActions(IGame game)
 		{

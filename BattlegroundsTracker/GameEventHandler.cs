@@ -671,6 +671,7 @@ namespace Hearthstone_Deck_Tracker
 
 			_game.MetaData.AccountId = Reflection.Client.GetAccountId();
 			_game.MetaData.ServerInfo = Reflection.Client.GetServerInfo();
+			_game.BeginMatchConnection().Forget();
 
 			var selectedDeck = DeckList.Instance.ActiveDeckVersion;
 
@@ -743,8 +744,13 @@ namespace Hearthstone_Deck_Tracker
 				return;
 			_lastReconnectStartTimestamp = timestamp;
 
-			for(var i = 0; i < 20 && (_game.GameEntity is null || _game.CurrentMode != Mode.GAMEPLAY); i++)
+			var connection = _game.CurrentGameStats;
+			for(var i = 0; i < 20 && (_game.GameEntity is null || _game.CurrentMode != Mode.GAMEPLAY || _game.CurrentGameType == GameType.GT_UNKNOWN); i++)
+			{
 				await Task.Delay(500);
+				if(!ReferenceEquals(connection, _game.CurrentGameStats) || _game.IsInMenu)
+					return;
+			}
 
 			if(_game.GameEntity is null || _game.CurrentMode != Mode.GAMEPLAY)
 				return;
@@ -781,6 +787,8 @@ namespace Hearthstone_Deck_Tracker
 						// board entities arrive after GameEntity, wait for the hero to show up
 						for(var i = 0; i < 20 && _game.Player.Hero is null; i++)
 							await Task.Delay(500);
+						if(!ReferenceEquals(connection, _game.CurrentGameStats) || _game.IsInMenu)
+							return;
 						_game.SnapshotBattlegroundsHeroPick();
 					}
 					Core.Overlay.BattlegroundsHeroGuideListViewModel.Update();
@@ -814,6 +822,8 @@ namespace Hearthstone_Deck_Tracker
 					return;
 				}
 				_handledGameEnd = true;
+				if(stateComplete)
+					_game.ForgetBattlegroundsHistory(completed: true);
 				Core.Overlay.HideTimers();
 				Core.Overlay.HideMercenariesGameOverlay();
 				Core.HandleGameEnd();

@@ -10,6 +10,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 namespace Hearthstone_Deck_Tracker.Controls.Overlay
@@ -136,8 +137,9 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 				if(_state == value)
 					return;
 				_state = value;
+				_comparison = null;
 				OnPropertyChanged();
-				OnPropertyChanged(nameof(StatusMessage));
+				NotifyStatusChanged();
 			}
 		}
 
@@ -159,8 +161,9 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 
 		private void NotifyErrorChanged()
 		{
+			_comparison = null;
 			OnPropertyChanged(nameof(ErrorState));
-			OnPropertyChanged(nameof(StatusMessage));
+			NotifyStatusChanged();
 			OnPropertyChanged(nameof(UpdateNowText));
 			OnPropertyChanged(nameof(WarningIconVisibility));
 			OnPropertyChanged(nameof(WarningIconTextTooltip));
@@ -202,8 +205,32 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 
 		const float SoftLabelOpacity = 0.3f;
 
+		private (string Text, int Direction)? _comparison;
+		private bool ShowComparison => _comparison.HasValue && _showingResults
+			&& State == BobsBuddyState.Shopping && ErrorState == BobsBuddyErrorState.None;
+
 		[LocalizedProp]
-		public string StatusMessage => StatusMessageConverter.GetStatusMessage(State, ErrorState, _showingResults, ErrorMessage);
+		public string StatusMessage => ShowComparison ? _comparison.GetValueOrDefault().Text
+			: StatusMessageConverter.GetStatusMessage(State, ErrorState, _showingResults, ErrorMessage);
+
+		public Brush StatusForeground => !ShowComparison ? Brushes.White : _comparison?.Direction switch
+		{
+			1 => Brushes.LightGreen,
+			-1 => Brushes.Salmon,
+			_ => Brushes.White
+		};
+
+		private void NotifyStatusChanged()
+		{
+			OnPropertyChanged(nameof(StatusMessage));
+			OnPropertyChanged(nameof(StatusForeground));
+		}
+
+		private void SetComparison((string Text, int Direction)? value)
+		{
+			_comparison = value;
+			NotifyStatusChanged();
+		}
 
 		// an empty hyperlink is neither visible nor clickable
 		[LocalizedProp]
@@ -311,7 +338,12 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 		// The re-run button is only useful after a combat, while the last opponent is still known.
 		public Visibility RerunVisibility => BobsBuddyInvoker.CanRerunLastCombat ? Visibility.Visible : Visibility.Collapsed;
 
-		internal void RefreshRerunVisibility() => OnPropertyChanged(nameof(RerunVisibility));
+		internal void RefreshRerunVisibility()
+		{
+			if(_comparison.HasValue && !BobsBuddyInvoker.CanRerunLastCombat)
+				SetComparison(null);
+			OnPropertyChanged(nameof(RerunVisibility));
+		}
 
 		private async void RerunButton_OnClick(object sender, RoutedEventArgs e)
 		{
@@ -366,8 +398,10 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 		internal static string Percent(double value, bool atLeast) =>
 			(atLeast ? "≥" : "") + value.ToString("0.#%", LocUtil.Culture);
 
-		internal void ShowCompletedSimulation(double winRate, double tieRate, double lossRate, double playerLethal, double opponentLethal, List<int> possibleResults)
+		internal void ShowCompletedSimulation(double winRate, double tieRate, double lossRate, double playerLethal, double opponentLethal,
+			List<int> possibleResults, (string Text, int Direction)? comparison = null)
 		{
+			SetComparison(comparison);
 			ShowPercentagesHideSpinners();
 			_lastCombatPossibilities = possibleResults;
 			SetAverageDamage(possibleResults);
@@ -515,6 +549,7 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 
 		internal void ResetText()
 		{
+			SetComparison(null);
 			WinRateDisplay = "-";
 			LossRateDisplay = "-";
 			TieRateDisplay = "-";
@@ -526,8 +561,15 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 
 		internal void HidePercentagesShowSpinners()
 		{
+			SetComparison(null);
 			SpinnerVisibility = Visibility.Visible;
 			PercentagesVisibility = Visibility.Collapsed;
+		}
+
+		internal void ShowRerunFailure()
+		{
+			ShowPercentagesHideSpinners();
+			SetComparison(("刷新失败，保留原结果", 0));
 		}
 
 		/// <summary>
@@ -546,7 +588,7 @@ namespace Hearthstone_Deck_Tracker.Controls.Overlay
 				show = false;
 
 			_showingResults = show;
-			OnPropertyChanged(nameof(StatusMessage));
+			NotifyStatusChanged();
 
 			if(show)
 				ExpandPanel();

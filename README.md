@@ -35,7 +35,12 @@ Battlegrounds overlay options:
 
 - **Bob's Buddy** combat simulation: win / tie / loss rates and the damage distribution, using the
   same simulator as HDT (`lib/BobsBuddy.dll`). A re-run button on the panel simulates the previous
-  opponent against your current lineup while shopping.
+  opponent against your current lineup while shopping. Each refresh compares the win chance
+  with the original combat estimate in percentage points. Small changes can be simulation noise.
+- **Reconnect recovery** keeps the most recent match in memory for up to 15 minutes after a disconnect.
+  Leave Tracker running when restarting Hearthstone. After a verified rejoin, missing permanent
+  bonuses are marked as pre-disconnect values until live data arrives. Last-seen opponent boards
+  and Deities are restored too. A re-run requires the immediately preceding combat.
 - **Battlegrounds overlay**
   - Hero picking and hero power picking statistics (HSReplay.net / Tier7 account needed for some panels).
   - Quest, trinket and anomaly guides, composition guides and the composition tab.
@@ -193,7 +198,11 @@ Battlegrounds Tracker（酒馆战棋助手）是一个只保留《炉石传说�
 ### 功能
 
 - **Bob's Buddy 战斗模拟**：胜率 / 平局 / 败率与伤害分布，使用与 HDT 相同的模拟器
-  （`lib/BobsBuddy.dll`）。面板上的重跑按钮可以在购物阶段用当前阵容重新模拟上一轮对手。
+  （`lib/BobsBuddy.dll`）。单人战棋招募阶段点击刷新，用当前阵容再战上轮对手。每次都和上轮原始模拟胜率比较，
+  例如从 40.6% 升到 53.1% 会显示「↑ 12.5 个百分点」。小幅变化可能来自模拟波动。
+- **闪退重连**　保持 Tracker 运行，15 分钟内重新进入同一局。核对对局和玩家身份后，仍未同步的永久全局属性
+  会标注「断线前」，收到实时值后自动替换。已见过的对手阵容、神明信息也会恢复。临时加成和免费刷新次数
+  以游戏最新数据为准。若错过整轮战斗，刷新按钮会等到下一次记录到完整战斗后再出现。
 - **酒馆战棋覆盖层**
   - 英雄选择、英雄技能选择统计（部分面板需要 HSReplay.net / Tier7 账号）。
   - 任务、饰品、畸变指南，阵容指南与阵容标签页。
